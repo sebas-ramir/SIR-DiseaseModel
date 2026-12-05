@@ -1,0 +1,46 @@
+#ifndef SIR_VERTEX_H
+#define SIR_VERTEX_H
+
+#include "graph/GraphVertex.h"
+#include "MethodRegistry.h"
+#include <cstring>
+
+using namespace mass::graph;
+
+// Argument used for UPDATE step
+struct StepArg { 
+    double betaEff;     // Effective transmission probability rate for this day 
+    int64_t day;        // Current day, feeds the RNG hash using splitmix64
+};
+
+// Define the possible states a Place can have
+enum State : uint8_t { S = 0, I = 1, R = 2};
+
+class SIRVertex : public GraphVertex {
+public:
+
+    SIRVertex(void* argument) : GraphVertex(argument) {}
+
+    // Register the Place methods with MASS for remote invocation
+    MASS_DISPATCH_TABLE(SIRVertex,
+        MASS_METHOD(SIRVertex, init),
+        MASS_METHOD(SIRVertex, scatter),
+        MASS_METHOD(SIRVertex, update),
+        MASS_METHOD(SIRVertex, collectState),
+        MASS_METHOD(SIRVertex, print)
+    )
+
+    // Define the function signatures
+    void* init(void* argument);
+    void* scatter(void* argument);
+    void* update(void* argument);           // argumnet is StepArg*
+    void* collectState(void* argument);     // returns int*
+    void* print(void* argument);
+
+
+private:
+    int state_      = S;    // make it an int so that when results are collected they are sizeof(int)
+    int sendState_  = S;    // storage used for outMessage each iteration (day) when scattered
+};
+
+#endif // SIR_VERTEX_H
