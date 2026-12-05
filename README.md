@@ -88,7 +88,7 @@ For each superstep the algorithm:
 4. **Records results**: the updated S, I and R counts and the current timestep.
 5. **Checks termination**: stops if the maximum number of supersteps is reached or the infectious population is zero.
 
-## Update Rules
+### Update Rules
 
 ```
 NewInfections(t) = β × S(t) × I(t) / N
@@ -136,12 +136,13 @@ Here `u = uniform01(global_seed, vertexId, step)`.
 
 **Loop:** initialize states, then while `I > 0` and `step < MAX_STEPS`: compute `betaEff`, update every vertex, and log `(step, S, I, R)`.
 
-## Definitions
+### Definitions
 
 - **`betaEff`**: the effective transmission probability per infected neighbor this step, `beta / (1 + K × I/N)`. It drops as prevalence rises, while `beta` and `K` never change.
 - **`pInfect[]`**: a lookup table of `p = 1 - (1 - betaEff)^k`. It is built at the start of each superstep, after collecting the current state of every vertex, and passed to each vertex during the update phase. Instead of every vertex computing an exponential, it looks up the value for its number of infected neighbors, `k`.
 
 ## Visualizer Idea
+
 If all four programs print supersteps in an identical format, light simulations could be run side by side, similar to Wave2D, which would also make good presentation material.
 
 ## Quickstart Guide
@@ -152,7 +153,7 @@ If all four programs print supersteps in an identical format, light simulations 
 | --- | --- |
 | `git` | Cloning the repository |
 | A C++17 compiler such as `g++` | Building the graph generator |
-| `curl` and `gunzip` | Downloading and extracting the Pokec dataset |
+| `curl` and `gzip` | Downloading and extracting the Pokec dataset |
 | About 2.5 GB of free disk space | The Pokec dataset (0.6 GB download, 2.2 GB extracted) |
 
 ### 1. Clone the repository
@@ -204,8 +205,11 @@ From the repository root:
 ```sh
 cd data/pokec
 BASE=https://github.com/sebas-ramir/SIR-DiseaseModel/releases/download/pokec-data
-curl -fLO -C - $BASE/soc-pokec-relationships.txt.gz
-curl -fLO -C - $BASE/soc-pokec-profiles.txt.gz
+curl -fLO $BASE/soc-pokec-relationships.txt.gz
+curl -fLO $BASE/soc-pokec-profiles.txt.gz
+gzip -d soc-pokec-relationships.txt.gz soc-pokec-profiles.txt.gz
+cd ../..
+```
 
 If you have the GitHub CLI, `gh release download pokec-data --repo sebas-ramir/SIR-DiseaseModel --dir data/pokec` fetches both files in one step. The original dataset is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html).
 
