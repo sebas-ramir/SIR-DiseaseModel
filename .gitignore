@@ -1,42 +1,25 @@
-# Prerequisites
-*.d
+# =============================================================================
+# Project data
+# =============================================================================
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
+# Pokec dataset: too large for GitHub (100 MB per-file limit); see the README for the download
+/data/pokec/*.txt
+/data/pokec/*.gz
 
-# Precompiled Headers
-*.gch
-*.pch
+# Output of the graph generator
+/data/synthetic/*_relationships.txt
+/data/synthetic/*_profiles.txt
 
-# Linker files
-*.ilk
+# Prepared adjacency lists
+/data/**/*.adj
 
-# Debugger Files
-*.pdb
+# Compiled graph generator
+/data/generator/GraphGen
 
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
 
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
+# =============================================================================
+# Build output
+# =============================================================================
 
 # Build directories
 [Bb]uild/
@@ -47,22 +30,84 @@ cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
-Makefile
 install_manifest.txt
 compile_commands.json
 
+# vcpkg
+vcpkg_installed/
+
+
+# =============================================================================
+# Compiled artifacts
+# =============================================================================
+
+# Object files
+*.o
+*.obj
+*.slo
+*.lo
+
+# Precompiled headers
+*.gch
+*.pch
+
+# Static libraries
+*.a
+*.lib
+*.la
+*.lai
+
+# Dynamic libraries
+*.so
+*.so.*
+*.dylib
+*.dll
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Java bytecode
+*.class
+
+# Fortran modules
+*.mod
+*.smod
+
+# Linker and dependency files
+*.d
+*.ilk
+
+
+# =============================================================================
+# Debug information
+# =============================================================================
+
+*.pdb
+*.dwo
+
+
+# =============================================================================
+# Tests and caches
+# =============================================================================
+
+Testing/
+.cache/
+
+
+# =============================================================================
 # Temporary files
+# =============================================================================
+
 *.tmp
 *.log
 *.bak
 *.swp
 
-# vcpkg
-vcpkg_installed/
 
-# debug information files
-*.dwo
+# =============================================================================
+# Editors and IDEs
+# =============================================================================
 
-# test output & cache
-Testing/
-.cache/
+/.idea/
