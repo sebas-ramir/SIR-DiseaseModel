@@ -206,20 +206,6 @@ cd data/pokec
 BASE=https://github.com/sebas-ramir/SIR-DiseaseModel/releases/download/pokec-data
 curl -fLO -C - $BASE/soc-pokec-relationships.txt.gz
 curl -fLO -C - $BASE/soc-pokec-profiles.txt.gz
-```
-
-`-C -` resumes an interrupted download if you run the same command again. Then check the downloads, extract them, and return to the repository root:
-
-```sh
-sha256sum -c - <<'EOF'
-53e7b6f788a7f6b23e6b193eb41ce53e38b6d557bc5fe6230e2ddba851374584  soc-pokec-relationships.txt.gz
-0d100aeccf7c033ea9cc6a884a1b64ac632d50fb98b1d1c00a1f825014afb707  soc-pokec-profiles.txt.gz
-EOF
-gunzip soc-pokec-relationships.txt.gz soc-pokec-profiles.txt.gz
-cd ../..
-```
-
-On macOS, use `shasum -a 256 -c -` in place of `sha256sum -c -`. Both checks should print `OK`. Afterwards, `wc -l data/pokec/*.txt` should report 30,622,564 lines for the relationships file and 1,632,803 for the profiles file.
 
 If you have the GitHub CLI, `gh release download pokec-data --repo sebas-ramir/SIR-DiseaseModel --dir data/pokec` fetches both files in one step. The original dataset is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html).
 
