@@ -18,9 +18,11 @@ CSS534 Team 5 is comparing a sequential **SIR (Susceptible-Infectious-Removed) e
   - [Definitions](#definitions)
 - [Visualizer Idea](#visualizer-idea)
 - [Quickstart Guide](#quickstart-guide)
-  - [1. Build the generator](#1-build-the-generator)
-  - [2. Generate a graph](#2-generate-a-graph)
-  - [3. Use the Pokec dataset](#3-use-the-pokec-dataset)
+  - [Prerequisites](#prerequisites)
+  - [1. Clone the repository](#1-clone-the-repository)
+  - [2. Build the generator](#2-build-the-generator)
+  - [3. Generate a graph](#3-generate-a-graph)
+  - [4. Download the Pokec dataset](#4-download-the-pokec-dataset)
 - [Repository Layout](#repository-layout)
 - [Roadmap](#roadmap)
 - [Links](#links)
@@ -144,17 +146,31 @@ If all four programs print supersteps in an identical format, light simulations 
 
 ## Quickstart Guide
 
-### 1. Build the generator
+### Prerequisites
 
-You need a C++17 compiler such as `g++`.
+| Tool | Used for |
+| --- | --- |
+| `git` | Cloning the repository |
+| A C++17 compiler such as `g++` | Building the graph generator |
+| `curl` and `gunzip` | Downloading and extracting the Pokec dataset |
+| About 2.5 GB of free disk space | The Pokec dataset (0.6 GB download, 2.2 GB extracted) |
+
+### 1. Clone the repository
 
 ```sh
-git clone git@github.com:sebas-ramir/SIR-DiseaseModel.git
+git clone https://github.com/sebas-ramir/SIR-DiseaseModel.git
 cd SIR-DiseaseModel
+```
+
+If you have an SSH key set up with GitHub, `git clone git@github.com:sebas-ramir/SIR-DiseaseModel.git` works too. Run all later commands from the repository root. The clone is small, because the Pokec dataset is not stored in git (see step 4).
+
+### 2. Build the generator
+
+```sh
 g++ -O2 -std=c++17 -o data/generator/GraphGen data/generator/*.cpp
 ```
 
-### 2. Generate a graph
+### 3. Generate a graph
 
 Run it and enter the number of nodes when prompted. Thousands separators are accepted.
 
@@ -177,21 +193,37 @@ Two files are written to `data/synthetic/` unless you give another output direct
 | `500000_relationships.txt` | Directed edges, one `source<TAB>target` pair per line, 1-based IDs, grouped by source, with no self-loops or duplicates |
 | `500000_profiles.txt` | One tab-separated profile per user: ID, public flag, completion percentage, gender, region, last login, registration date, age |
 
-A 5,000,000-node graph takes about 1.8 GB of disk space, so check your free space before generating very large graphs.
+A 5,000,000-node graph takes about 1.8 GB of disk space, so check your free space before generating very large graphs. Generated files are ignored by git.
 
-### 3. Use the Pokec dataset
+### 4. Download the Pokec dataset
 
-The real Pokec social network (1,632,803 users and 30,622,564 directed relationships) is too large for a normal git repository (GitHub rejects files over 100 MB), so it is not stored in the repo. Download the compressed files from the [`pokec-data` release](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) and extract them into `data/pokec/`:
+The real Pokec social network (1,632,803 users and 30,622,564 directed relationships) is too large for a normal git repository, because GitHub rejects files over 100 MB. It is hosted as compressed files in the [`pokec-data` release](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) instead. The release is public, so **no GitHub login is needed** to download it.
+
+From the repository root:
 
 ```sh
 cd data/pokec
 BASE=https://github.com/sebas-ramir/SIR-DiseaseModel/releases/download/pokec-data
-curl -LO $BASE/soc-pokec-relationships.txt.gz
-curl -LO $BASE/soc-pokec-profiles.txt.gz
-gunzip soc-pokec-relationships.txt.gz soc-pokec-profiles.txt.gz
+curl -fLO -C - $BASE/soc-pokec-relationships.txt.gz
+curl -fLO -C - $BASE/soc-pokec-profiles.txt.gz
 ```
 
-The original dataset is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html). Extracted, it contains:
+`-C -` resumes an interrupted download if you run the same command again. Then check the downloads, extract them, and return to the repository root:
+
+```sh
+sha256sum -c - <<'EOF'
+53e7b6f788a7f6b23e6b193eb41ce53e38b6d557bc5fe6230e2ddba851374584  soc-pokec-relationships.txt.gz
+0d100aeccf7c033ea9cc6a884a1b64ac632d50fb98b1d1c00a1f825014afb707  soc-pokec-profiles.txt.gz
+EOF
+gunzip soc-pokec-relationships.txt.gz soc-pokec-profiles.txt.gz
+cd ../..
+```
+
+On macOS, use `shasum -a 256 -c -` in place of `sha256sum -c -`. Both checks should print `OK`. Afterwards, `wc -l data/pokec/*.txt` should report 30,622,564 lines for the relationships file and 1,632,803 for the profiles file.
+
+If you have the GitHub CLI, `gh release download pokec-data --repo sebas-ramir/SIR-DiseaseModel --dir data/pokec` fetches both files in one step. The original dataset is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html).
+
+The extracted files are ignored by git, so they never end up in a commit by accident:
 
 | File | Size | Contents |
 | --- | --- | --- |
