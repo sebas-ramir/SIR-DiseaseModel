@@ -75,18 +75,23 @@ static State nextState(State cur, int numInfected, double betaEff, double gamma,
     if (cur == R) return R;
     
     // Compute a random unit [0, 1) from the day and  vertex ID
-    double u = randomUnit(seed, v, step);
+    double u = randomUnit(seed, vId, day);
     // If the current State is 'S', suceptible, test for infection
-    if (cur == S) {
-        double prob_infect = NULL;  // 1 - (1 - betaEff)^numInfected, need to make sure this is done in a safe way
-        return (u < p) ? I : S;
-    }
-
-    // If the current State is 'I', Infected, test for recovery
+    if (cur == S) return (u < infectionProb(betaEff, k)) ? I : S;    // If the current State is 'I', Infected, test for recovery
     if (cur == I) return (u < gamma) ? R : I;
 
     // Handle edge case that the vertex does not have a State for some reason
     return R;
+}
+
+
+static double infectionProb(double betaEff, int numInfected) {
+    const double q = 1.0 - betaEff;     // Chance for a single neighbor to fail infecting the vertex
+    double power = 1.0;
+    // Multiply that chance of failure for each infected neighbor
+    for (int i = 0; i < numInfected; ++i) power *= q;
+    // Return 1 - chance that all neighbors fail, this is equivalent to at least one succeeding
+    return 1.0 - power;
 }
 
 
