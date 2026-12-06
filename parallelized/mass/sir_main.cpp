@@ -162,25 +162,25 @@ int main(int argc, char* argv[]) {
   // Start the simulation
   for (int day = 0; day < maxDays; day++) {
 
-    // Create the StepArgs{betaEff, gamma, day} argument for the update step
-
+    // Create the StepArgs for update step
+    StepArgs sArgs{betaEff, day};
 
     // Exchange neighbor states among vertices
 
+    // TODO: Review documentation, can't find exchangeNeighbor, research exchangeAll usage.
     // TODO: exchangeNeighbors(SIRVertex::scatter)
 
-
     // Update vertex states
-    
-    // TODO: callAll(SIRVertex:update, ...)
 
+    gp->callAll("SIRVertex::update", &sArgs, sizeof(sArgs));
 
     // Collect the counts
 
     // Log the day and state counts
 
-    // Update P and betaEff for next round
-
+    // Update betaEff for next round
+    
+    
   }
 
   // Clean up MASS
