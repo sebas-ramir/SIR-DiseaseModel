@@ -77,7 +77,7 @@ static Counts collectCounts(GraphPlaces* gp, int64_t N) {
   int* states = (int*)gp->callAll("SIRVertex::collectState", (void**)nullptr, 0, sizeof(int));
 
   // Count the states
-  for (size_t v = 0; v < N; v++) {
+  for (int64_t v = 0; v < N; v++) {
     if      (states[v] == S)  c.s_count++;
     else if (states[v] == I)  c.i_count++;
     else                      c.r_count++;
@@ -169,9 +169,9 @@ int main(int argc, char* argv[]) {
   cfg.argument = nullptr;
   cfg.argumentSize = 0;
   cfg.directed = true;
-  cfg.indexOrder = GraphTopology::IndexOrder::LEXICOGRAPHIC;  // Taken from pagerank_main.cpp
+  cfg.indexOrder = GraphTopology::IndexOrder::LEXICOGRAPHIC;
   cfg.partitionScheme = PartitionScheme::BLOCK;     // Taken from pagerank_main.cpp
-  cfg.combinerOp = GraphCombinerOp::SUM_DOUBLE;     // Taken from pagerank_main.cpp
+  cfg.combinerOp = GraphCombinerOp::NONE;
 
   // Create the graph using the configuration above
   GraphPlaces* gp = new GraphPlaces(cfg, graphFile, "edgelist");
@@ -181,6 +181,10 @@ int main(int argc, char* argv[]) {
   // Initialize the SIR vertices
   InitArgs iArgs{prev_0, gammaRate, seed};
   gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
+
+
+  // DEBUG: cPrint out vertex IDs:
+  // gp->callAll("SIRVertex::print", (void**)nullptr, 0);
 
   // Open an output file for recording the state of each day
   std::ofstream csv;
@@ -220,6 +224,15 @@ int main(int argc, char* argv[]) {
     if (c.i_count <= 0) break;
 
   }
+
+  // Record execution time
+  total.stop();
+  std::cout << "\n--- RESULTS ---" << std::endl;
+  std::cout << "Total simulation time: " << std::fixed << std::setprecision(2)
+            << total.getElapsedMs() << " ms"
+            << "  (excludes MASS::init)" << std::endl;
+  std::cout << "[METRIC] sir.total=" << total.getElapsedMs() << std::endl;
+
 
   // Clean up MASS
   std::cout << "\n[LOG] MASS::finish..." << std::endl;
