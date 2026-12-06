@@ -4,10 +4,7 @@
 #include <vector>
 #include <cstring>
 
-static const double   GAMMA     = 0.10;     // Global recovery rate
-static const double   INIT_PREV = 0.01;     // 1% of population should start as the infection seeds
-static const uint64_t SEED      = 12345;    // Placeholder, perhaps the final seed
-
+static const int64_t INIT_DAY = -1;
 
 /**
  * splitmix64 finalizer
@@ -38,13 +35,14 @@ static uint64_t splitmix64(uint64_t z) {
 /**
  * Computes a random probability between 0 and 1 (inclusive)
  * from the given vertexId and day.
+ * @param seed          Seed for RNG seeding
  * @param vId           Id of the vertex
  * @param day           The current day of the simulation
  *
  * @return              double, probability in [0, 1)
  */
-static double randomUnit(uint64_t vId, int64_t day) {
-    uint64_t h = splitmix64(SEED ^ vId);
+static double randomUnit(uint64_t seed, uint64_t vId, int64_t day) {
+    uint64_t h = splitmix64(seed ^ vId);
     h = splitmix64(h ^ (uint64_t)day);
     // Convert 64-bit hash back to a number between 0 and 1 (probability)
     return (double)(h >> 11) * (1.0 / 9007199254740992.0);
@@ -64,17 +62,20 @@ static double randomUnit(uint64_t vId, int64_t day) {
  * @param cur           Current vertex State (S, I, or R)     
  * @param numInfected   The number of infected neighbors the vertex has
  * @param betaEff       Effective transmission rate for the day (calcualted from Prevalance and K)
+ * @param gamma         Recovery rate
+ * @param seed          Seed for RNG seeding
  * @param vId           Id of the vertex
  * @param day           The current day of the simulation
  * 
  * @return              State, the new vertex State (S, I, or R)
  */
-static State nextState(State cur, int numInfected, double betaEff, uint64_t vId, int64_t day) {
+static State nextState(State cur, int numInfected, double betaEff, double gamma, 
+                        uint64_t seed, uint64_t vId, int64_t day) {
     // If the current State is R, don't bother computing anything
     if (cur == R) return R;
     
     // Compute a random unit [0, 1) from the day and  vertex ID
-    double u = randomUnit(v, step);
+    double u = randomUnit(seed, v, step);
     // If the current State is 'S', suceptible, test for infection
     if (cur == S) {
         double prob_infect = NULL;  // 1 - (1 - betaEff)^numInfected, need to make sure this is done in a safe way
@@ -82,7 +83,7 @@ static State nextState(State cur, int numInfected, double betaEff, uint64_t vId,
     }
 
     // If the current State is 'I', Infected, test for recovery
-    if (cur == I) return (u < GAMMA) ? R : I;
+    if (cur == I) return (u < gamma) ? R : I;
 
     // Handle edge case that the vertex does not have a State for some reason
     return R;
@@ -102,12 +103,17 @@ extern "C" void destroy(Place* object) { delete object; }
 /**
  * Initial the State of the vertex. Generates a random unit with
  * randomUnit, compares against the initial prevalence of the infection, INIT_PREV.
- * @param argument      Not used
+ * @param argument      InitArg; holds the seed for randomUnit() RNG and initial prevalence
  * 
  * @return              nullptr (nothing to return)
  */
 void* SIRVertex::init(void* argument) {
-    state_ = (randomUnit(getGlobalIndex(), -1) < INIT_PREV) ? I : S;
+    InitArgs* a = (InitArgs*)argument;
+
+    seed_   = a->seed;          // Needed for update
+    gamma_  = a->gammaRate;     // Needed for update
+
+    state_ = (randomUnit(seed_, getGlobalIndex(), INIT_DAY) < a->prev_0) ? I : S;
     return nullptr;
 }
 
@@ -137,22 +143,22 @@ void* SIRVertex::scatter(void* argument) {
 
 /**
  * Updates the vertex's State from S -> I or I -> R.
- * @param argument      StepArg; holds current day number and betaEff for the day
+ * @param argument      StepArgs; holds current day number and betaEff for the day
  * 
  * @return              nullptr (nothing to return)
  */
 void* SIRVertex::update(void* argument) {
-    StepArg* a = (StepArg*) argument;   // Convert the argument to StepArg
+    StepArgs* a = (StepArgs*)argument;   // Convert the argument to StepArgs
     
     int numInfected = 0;     // Number of infectious neighbors
-    
     // Iterate through all received messages from neighbors, I -> numInfected++
     for (size_t i = 0; i < inMessages.size(); i++) {
         if (inMessages[i] != nullptr && *(int*)inMessages[i] == I) numInfected++;
     }
 
     // Update the State
-    state_ = nextState(state_, numInfected, a->betaEff, getGlobalIndex(), a->day);
+    state_ = nextState(state_, numInfected, a->betaEff, gamma_, 
+                        seed_, getGlobalIndex(), a->day);
 
     return nullptr
 }
