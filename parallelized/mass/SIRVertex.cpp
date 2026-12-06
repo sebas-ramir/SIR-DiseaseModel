@@ -50,8 +50,18 @@ static double randomUnit(uint64_t seed, uint64_t vId, int64_t day) {
 
 
 /**
- * TODO: Implment prob_infect computation
- *
+ */
+static double infectionProb(double betaEff, int numInfected) {
+    const double q = 1.0 - betaEff;     // Chance for a single neighbor to fail infecting the vertex
+    double power = 1.0;
+    // Multiply that chance of failure for each infected neighbor
+    for (int i = 0; i < numInfected; ++i) power *= q;
+    // Return 1 - chance that all neighbors fail, this is equivalent to at least one succeeding
+    return 1.0 - power;
+}
+
+
+/**
  * Compute next State of the vertex. Compute a random unit u, compare it against:
  *  - The probability of infection, prob_infect, if State is S
  *  - The recovery rate, GAMMA, if State is I
@@ -77,21 +87,11 @@ static State nextState(State cur, int numInfected, double betaEff, double gamma,
     // Compute a random unit [0, 1) from the day and  vertex ID
     double u = randomUnit(seed, vId, day);
     // If the current State is 'S', suceptible, test for infection
-    if (cur == S) return (u < infectionProb(betaEff, k)) ? I : S;    // If the current State is 'I', Infected, test for recovery
+    if (cur == S) return (u < infectionProb(betaEff, numInfected)) ? I : S;    // If the current State is 'I', Infected, test for recovery
     if (cur == I) return (u < gamma) ? R : I;
 
     // Handle edge case that the vertex does not have a State for some reason
     return R;
-}
-
-
-static double infectionProb(double betaEff, int numInfected) {
-    const double q = 1.0 - betaEff;     // Chance for a single neighbor to fail infecting the vertex
-    double power = 1.0;
-    // Multiply that chance of failure for each infected neighbor
-    for (int i = 0; i < numInfected; ++i) power *= q;
-    // Return 1 - chance that all neighbors fail, this is equivalent to at least one succeeding
-    return 1.0 - power;
 }
 
 
@@ -162,10 +162,10 @@ void* SIRVertex::update(void* argument) {
     }
 
     // Update the State
-    state_ = nextState(state_, numInfected, a->betaEff, gamma_, 
+    state_ = nextState((State)state_, numInfected, a->betaEff, gamma_, 
                         seed_, getGlobalIndex(), a->day);
 
-    return nullptr
+    return nullptr;
 }
 
 
@@ -190,7 +190,7 @@ void* SIRVertex::print(void* argument) {
 
     // Use MASS_base::log() instead of cout/cerr, if place is on remote machine it will not appear in master machine logs.
     std::ostringstream msg;
-    msg.str("")     // 'Flush' any old contents
+    msg.str("");     // 'Flush' any old contents
     msg << "place[" << getGlobalIndex() << "] state = " << state_;
     MASS_base::log( msg.str() );
 

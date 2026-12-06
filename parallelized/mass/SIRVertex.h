@@ -4,6 +4,7 @@
 #include "graph/GraphVertex.h"
 #include "MethodRegistry.h"
 #include <cstring>
+#include <cstdint>
 
 using namespace mass::graph;
 

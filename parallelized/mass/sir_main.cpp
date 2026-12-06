@@ -43,14 +43,14 @@ struct Counts{
 
 static void usage(const char* p) {
   std::cerr << "Usage: " << p
-            << " user pass machinefile port nProc nThr graphFile [options]"
+            << " user pass machinefile port nProc nThr graphFile [options]\n"
             << "SIR options (all optional):\n"
             << "  --beta=<0..1>     base transmission probability per contact/day (default 0.05)\n"
             << "  --K=< >=0 >       prevalence reaction strength; 0 disables the scaling (default 10)\n"
             << "  --gamma=<0..1>    recovery probability per day (default 0.10)\n"
             << "  --prev=<0..1>     initial infection fraction (default 0.01)\n"
             << "  --seed=<uint64>   RNG seed (default 12345)\n"
-            << "  --maxIter=< >=1 > maximum days to simulate (default 1000)\n"
+            << "  --maxIter=< >=1 > maximum days to simulate (default 1000)\n";
 }
 
 
@@ -64,23 +64,23 @@ static void usage(const char* p) {
  * @return                double, the effective transmission rate
  */
 static double betaEff(double beta, double K, int64_t numInfected, int64_t N) {
-  return beta / (1.0 + K * ((double)numInfected / (double)N))
+  return beta / (1.0 + K * ((double)numInfected / (double)N));
 }
 
 
 /**
  */
-static Counts collectCounts(GraphPlaces gp, int64_t N) {
+static Counts collectCounts(GraphPlaces* gp, int64_t N) {
   Counts c;
 
   // Collect states from the population
   int* states = (int*)gp->callAll("SIRVertex::collectState", (void**)nullptr, 0, sizeof(int));
 
   // Count the states
-  for (size_t v = 0; v < totalVertices; v++) {
-    if      (states[v] == S) c.s_count++;
-    else if (states[v] == I) c.i_count++;
-    else    (states[v] == R) c.r_count++;
+  for (size_t v = 0; v < N; v++) {
+    if      (states[v] == S)  c.s_count++;
+    else if (states[v] == I)  c.i_count++;
+    else                      c.r_count++;
   }
 
   return c;
@@ -101,11 +101,11 @@ static void openCsv(std::ofstream& out, const std::string& path) {
 /**
  */
 static void logCounts(std::ofstream& out, int day, const Counts& c) {
-    out << day << ',' << c.S << ',' << c.I << ',' << c.R << '\n';
+    out << day << ',' << c.s_count << ',' << c.i_count << ',' << c.r_count << '\n';
     out.flush();
     // Optional console log
-    std::cout << "day " << day << "  S=" << c.S << "  I=" << c.I
-              << "  R=" << c.R << std::endl;
+    std::cout << "day " << day << "  S=" << c.s_count << "  I=" << c.i_count
+              << "  R=" << c.r_count << std::endl;
 }
 
 // ###########################################################
@@ -116,7 +116,7 @@ static void logCounts(std::ofstream& out, int day, const Counts& c) {
 // Main function
 int main(int argc, char* argv[]) {
   // Check arg count
-  if (argc < 10) {
+  if (argc < 8) {
     usage(argv[0]);
     return 1;
   }
@@ -168,8 +168,8 @@ int main(int argc, char* argv[]) {
   cfg.className = "SIRVertex";
   cfg.argument = nullptr;
   cfg.argumentSize = 0;
-  cfg.directed = false;
-  cfg.indexOrder = GraphTopology::IndexOrder::BFS;  // Taken from pagerank_main.cpp
+  cfg.directed = true;
+  cfg.indexOrder = GraphTopology::IndexOrder::LEXICOGRAPHIC;  // Taken from pagerank_main.cpp
   cfg.partitionScheme = PartitionScheme::BLOCK;     // Taken from pagerank_main.cpp
   cfg.combinerOp = GraphCombinerOp::SUM_DOUBLE;     // Taken from pagerank_main.cpp
 
@@ -191,17 +191,17 @@ int main(int argc, char* argv[]) {
   logCounts(csv, -1, c);
 
   // Compute betaEff, so that Day0 has a valid betaEff value (removes the need for edge case code)
-  double betaEff = betaEff(beta, K, c.i_count, totalVertices);
+  double be = betaEff(beta, K, c.i_count, totalVertices);
 
   // Start the simulation
   for (int day = 0; day < maxDays; day++) {
 
     // Create the StepArgs for update step
-    StepArgs sArgs{betaEff, day};
+    StepArgs sArgs{be, day};
 
     // Exchange neighbor states among vertices
 
-    // TODO: exchangeNeighbors(SIRVertex::scatter)
+    gp->exchangeNeighbors("SIRVertex::scatter");
 
     // Update vertex states
 
@@ -214,7 +214,7 @@ int main(int argc, char* argv[]) {
     logCounts(csv, day, c);
 
     // Update betaEff for next round
-    betaEff = betaEff(beta, K, c.i_count, totalVertices);
+    be = betaEff(beta, K, c.i_count, totalVertices);
 
     // Break the loop if no infectious vertices remain.
     if (c.i_count <= 0) break;
