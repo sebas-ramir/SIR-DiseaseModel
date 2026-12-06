@@ -1,4 +1,6 @@
 #include "SIRVertex.h"
+#include "MASS_base.h"
+#include <sstream>
 #include <vector>
 #include <cstring>
 
@@ -145,19 +147,19 @@ void* SIRVertex::update(void* argument) {
     int numInfected = 0;     // Number of infectious neighbors
     
     // Iterate through all received messages from neighbors, I -> numInfected++
-    
-    // TODO: Check documentation on this first
+    for (size_t i = 0; i < inMessages.size(); i++) {
+        if (inMessages[i] != nullptr && *(int*)inMessages[i] == I) numInfected++;
+    }
 
     // Update the State
-
-    // TODO: call nextState() once numInfected is counted
+    state_ = nextState(state_, numInfected, a->betaEff, getGlobalIndex(), a->day);
 
     return nullptr
 }
 
 
 /**
- * Return the the vertex's State.
+ * Return the State of the vertex.
  * @param argument      Not used
  *
  * @return              State, current vertex State (S, I, or R)
@@ -175,7 +177,11 @@ void* SIRVertex::collectState(void* argument) {
  */
 void* SIRVertex::print(void* argument) {
 
-    // TODO: Check documentation on using MASS C++ logging for debug and info levels
+    // Use MASS_base::log() instead of cout/cerr, if place is on remote machine it will not appear in master machine logs.
+    std::ostringstream msg;
+    msg.str("")     // 'Flush' any old contents
+    msg << "place[" << getGlobalIndex() << "] state = " << state_;
+    MASS_base::log( msg.str() );
 
     return nullptr;
 }
