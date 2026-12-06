@@ -38,6 +38,11 @@
 
 using namespace mass::graph;
 
+// ###########################################################
+// Helper functions 
+// ###########################################################
+
+
 static void usage(const char* p) {
   std::cerr << "Usage: " << p
             << " user pass machinefile port nProc nThr graphFile [options]"
@@ -53,7 +58,13 @@ static void usage(const char* p) {
 
 static double betaEff(double beta, double K, int64_t numInfected, int64_t N) {
   
+  return 0.0;
 }
+
+
+// ###########################################################
+// Main logic 
+// ###########################################################
 
 
 // Main function
@@ -64,7 +75,7 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
-  // Retrieve 4 args needed for MASS initialization (USERNAME, PASSWORD, MACHINE_FILE, PORT)
+  // Retrieve 4 args required for MASS initialization (USERNAME, PASSWORD, MACHINE_FILE, PORT)
   char* massArgs[4]     = {argv[1], argv[2], argv[3], argv[4]};
   
   // Retrieve the remaining required arguments 
@@ -72,13 +83,27 @@ int main(int argc, char* argv[]) {
   int nThreads          = std::atoi(argv[6]);
   std::string graphFile = argv[7];
 
-  // Retrieve the optional args
-  double beta     = (argc > 8)  ? std::stod(argv[8])    : 0.05;
-  double K        = (argc > 9)  ? std::stod(argv[9])    : 10;
-  double gamma    = (argc > 10) ? std::stod(argv[10])   : 0.10;
-  double prev_0   = (argc > 11) ? std::stod(argv[11])   : 0.01;
-  uint64_t seed   = (argc > 12) ? std::stoull(argv[12]) : 12345;
-  int maxDays     = (argc > 13) ? std::stoi(argv[13])   : 1000;
+  // Retrieve optional args, in this order: beta K gamma prev seed maxDays
+  double beta       = 0.05;
+  double K          = 10;
+  double gammaRate  = 0.10;
+  double prev_0     = 0.01;
+  uint64_t seed     = 12345;
+  int maxDays       = 1000;
+
+  // Read the optional arguments, notify the user if there is at least one bad argument
+  try {
+    if (argc > 8)  beta       = std::stod(argv[8]);
+    if (argc > 9)  K          = std::stod(argv[9]);
+    if (argc > 10) gammaRate  = std::stod(argv[10]);
+    if (argc > 11) prev_0     = std::stod(argv[11]);
+    if (argc > 12) seed       = std::stoull(argv[12]);
+    if (argc > 13) maxDays    = std::stoi(argv[13]);
+  } catch (const std::exception& e) {
+    std::cerr << "Bad Argument(s): " << e.what() << '\n';
+    usage(argv[0]);
+    return 1;
+  }
 
   // Initialize MASS
   std::cout << "\n[LOG] MASS::init..." << std::endl;
