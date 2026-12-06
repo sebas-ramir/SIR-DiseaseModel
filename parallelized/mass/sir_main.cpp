@@ -50,15 +50,23 @@ static void usage(const char* p) {
             << "  --beta=<0..1>     base transmission probability per contact/day (default 0.05)\n"
             << "  --K=< >=0 >       prevalence reaction strength; 0 disables the scaling (default 10)\n"
             << "  --gamma=<0..1>    recovery probability per day (default 0.10)\n"
-            << "  --prev=<0..1>     initial infection fraction (defualt 0.01)\n"
+            << "  --prev=<0..1>     initial infection fraction (default 0.01)\n"
             << "  --seed=<uint64>   RNG seed (default 12345)\n"
-            << "  --maxIter=< >=1 > maximum days to simulate (defualt 1000)\n"
+            << "  --maxIter=< >=1 > maximum days to simulate (default 1000)\n"
 }
 
 
+/**
+ * Calculate the effective transmission rate, betaEff, for the given population state
+ * @param beta            base transmission rate per contact/day
+ * @param K               prevalence reaction strength
+ * @param numInfected     number of infected vertices
+ * @param N               total number of vertices
+ * 
+ * @return                double, the effective transmission rate
+ */
 static double betaEff(double beta, double K, int64_t numInfected, int64_t N) {
-  
-  return 0.0;
+  return beta / (1.0 + K * ((double)numInfected / (double)N))
 }
 
 
@@ -84,12 +92,12 @@ int main(int argc, char* argv[]) {
   std::string graphFile = argv[7];
 
   // Retrieve optional args, in this order: beta K gamma prev seed maxDays
-  double beta       = 0.05;
-  double K          = 10;
-  double gammaRate  = 0.10;
-  double prev_0     = 0.01;
-  uint64_t seed     = 12345;
-  int maxDays       = 1000;
+  double beta           = 0.05;
+  double K              = 10;
+  double gammaRate      = 0.10;
+  double prev_0         = 0.01;
+  uint64_t seed         = 12345;
+  int maxDays           = 1000;
 
   // Read the optional arguments, notify the user if there is at least one bad argument
   try {
@@ -134,7 +142,7 @@ int main(int argc, char* argv[]) {
   // Initialize the SIR vertices
 
   // TODO: callAll(SIRVertex::init, ...)
-
+  
 
   // Count / log initial states for Day -1
 
