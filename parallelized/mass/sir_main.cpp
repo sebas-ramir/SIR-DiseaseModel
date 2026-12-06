@@ -135,22 +135,29 @@ int main(int argc, char* argv[]) {
 
   // Create the graph using the configuration above
   GraphPlaces* gp = new GraphPlaces(cfg, graphFile, "edgelist");
-  int totalVertices = gp->getGlobalVertexCount();
+  int64_t totalVertices = gp->getGlobalVertexCount();
   std::cout << "[LOG] Graph loaded: " << totalVertices << " vertices" << std::endl;
-
 
   // Initialize the SIR vertices
 
-  // TODO: callAll(SIRVertex::init, ...)
+  InitArgs iArgs{prev_0, gammaRate, seed};
+  gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
   
+  // Count initial states for Day -1
+  int64_t s_count = 0;
+  int64_t i_count = 0;
+  int64_t r_count = 0;
 
-  // Count / log initial states for Day -1
+  int* states = (int*)gp->callAll("SIRVertex::collectState", (void**)nullptr, 0, sizeof(int));
 
+  for (size_t v = 0; v < totalVertices; v++) {
+    if      (states[v] == S) s_count++;
+    else if (states[v] == I) i_count++;
+    else    (states[v] == R) r_count++;
+  }
 
-  // Compute Prevalance, P and betaEff, so that Day0 has a valid P value 
-
-  // TODO: int P = I / totalVertices
-
+  // Compute betaEff, so that Day0 has a valid betaEff value (removes the need for edge case code)
+  double betaEff = betaEff(beta, K, i_count, totalVertices);
 
   // Start the simulation
   for (int day = 0; day < maxDays; day++) {
