@@ -27,6 +27,14 @@
 
 using namespace mass::graph;
 
+// Store the counts of each state in the population
+struct Counts{
+  int64_t s_count = 0;
+  int64_t i_count = 0;
+  int64_t r_count = 0;
+};
+
+
 // ###########################################################
 // Helper functions 
 // ###########################################################
@@ -57,6 +65,26 @@ static void usage(const char* p) {
 static double betaEff(double beta, double K, int64_t numInfected, int64_t N) {
   return beta / (1.0 + K * ((double)numInfected / (double)N))
 }
+
+
+/**
+ */
+static Counts collectCounts(GraphPlaces gp, int64_t N) {
+  Counts c;
+
+  // Collect states from the population
+  int* states = (int*)gp->callAll("SIRVertex::collectState", (void**)nullptr, 0, sizeof(int));
+
+  // Count the states
+  for (size_t v = 0; v < totalVertices; v++) {
+    if      (states[v] == S) c.s_count++;
+    else if (states[v] == I) c.i_count++;
+    else    (states[v] == R) c.r_count++;
+  }
+
+  return c;
+}
+
 
 
 // ###########################################################
@@ -131,22 +159,11 @@ int main(int argc, char* argv[]) {
 
   InitArgs iArgs{prev_0, gammaRate, seed};
   gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
-  
-  // Count initial states for Day -1
-  int64_t s_count = 0;
-  int64_t i_count = 0;
-  int64_t r_count = 0;
 
-  int* states = (int*)gp->callAll("SIRVertex::collectState", (void**)nullptr, 0, sizeof(int));
-
-  for (size_t v = 0; v < totalVertices; v++) {
-    if      (states[v] == S) s_count++;
-    else if (states[v] == I) i_count++;
-    else    (states[v] == R) r_count++;
-  }
+  Counts c = collectCounts(gp, totalVertices);
 
   // Compute betaEff, so that Day0 has a valid betaEff value (removes the need for edge case code)
-  double betaEff = betaEff(beta, K, i_count, totalVertices);
+  double betaEff = betaEff(beta, K, c.i_count, totalVertices);
 
   // Start the simulation
   for (int day = 0; day < maxDays; day++) {
@@ -164,6 +181,7 @@ int main(int argc, char* argv[]) {
     gp->callAll("SIRVertex::update", &sArgs, sizeof(sArgs));
 
     // Collect the counts
+    c = collectCounts(gp, totalVertices);
 
     // Log the day and state counts
 
