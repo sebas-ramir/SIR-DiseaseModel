@@ -22,6 +22,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <fstream>
 
 #define PLACES_HANDLE 1
 
@@ -87,6 +88,26 @@ static Counts collectCounts(GraphPlaces gp, int64_t N) {
 
 
 
+static void openCsv(std::ofstream& out, const std::string& path) {
+    out.open(path);
+    if (!out) {
+        std::cerr << "Cannot open output file: " << path << "\n";
+        return;
+    }
+    out << "day,S,I,R\n";
+}
+
+
+/**
+ */
+static void logCounts(std::ofstream& out, int day, const Counts& c) {
+    out << day << ',' << c.S << ',' << c.I << ',' << c.R << '\n';
+    out.flush();
+    // Optional console log
+    std::cout << "day " << day << "  S=" << c.S << "  I=" << c.I
+              << "  R=" << c.R << std::endl;
+}
+
 // ###########################################################
 // Main logic 
 // ###########################################################
@@ -115,6 +136,7 @@ int main(int argc, char* argv[]) {
   double prev_0         = 0.01;
   uint64_t seed         = 12345;
   int maxDays           = 1000;
+  std::string outFile   = "sir_results.csv";
 
   // Read the optional arguments, notify the user if there is at least one bad argument
   try {
@@ -124,6 +146,7 @@ int main(int argc, char* argv[]) {
     if (argc > 11) prev_0     = std::stod(argv[11]);
     if (argc > 12) seed       = std::stoull(argv[12]);
     if (argc > 13) maxDays    = std::stoi(argv[13]);
+    if (argc > 14) outFile    = argv[14];
   } catch (const std::exception& e) {
     std::cerr << "Bad Argument(s): " << e.what() << '\n';
     usage(argv[0]);
@@ -156,11 +179,16 @@ int main(int argc, char* argv[]) {
   std::cout << "[LOG] Graph loaded: " << totalVertices << " vertices" << std::endl;
 
   // Initialize the SIR vertices
-
   InitArgs iArgs{prev_0, gammaRate, seed};
   gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
 
+  // Open an output file for recording the state of each day
+  std::ofstream csv;
+  openCsv(csv, outFile);
+  if (!csv) { MASS::finish(); return 1; }
+
   Counts c = collectCounts(gp, totalVertices);
+  logCounts(csv, -1, c);
 
   // Compute betaEff, so that Day0 has a valid betaEff value (removes the need for edge case code)
   double betaEff = betaEff(beta, K, c.i_count, totalVertices);
@@ -184,10 +212,10 @@ int main(int argc, char* argv[]) {
     c = collectCounts(gp, totalVertices);
 
     // Log the day and state counts
+    logCounts(csv, day, c);
 
     // Update betaEff for next round
-    
-    
+    betaEff = betaEff(beta, K, c.i_count, totalVertices);
   }
 
   // Clean up MASS
