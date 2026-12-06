@@ -1,16 +1,5 @@
 /**
- * pagerank_main — PageRank-only benchmark binary.
- *
- * Compares per-iteration master coordination ("traditional") against the
- * compound Phase Pipeline (one runIterations round-trip). Walker agents
- * and BFS are deliberately out of scope; see graphwalk_main and bfs_main.
- *
- * Timing rule:
- *   sim time   = pure algorithm wall time (excludes MASS::init and graph load)
- *   total time = MASS::init -> finish, including graph load and result collect
- *
- * The harness consumes [METRIC] pagerank.* lines; the prose lines are kept
- * compatible with the older parse_graph.sh ("PageRank TRADITIONAL: ...").
+ * sir_main — SIR benchmark
  *
  * Usage:
  *   ./pagerank user pass machinefile port nProc nThr graphFile iterations [mode]
