@@ -201,7 +201,6 @@ int main(int argc, char* argv[]) {
 
     // Exchange neighbor states among vertices
 
-    // TODO: Review documentation, can't find exchangeNeighbor, research exchangeAll usage.
     // TODO: exchangeNeighbors(SIRVertex::scatter)
 
     // Update vertex states
@@ -216,6 +215,10 @@ int main(int argc, char* argv[]) {
 
     // Update betaEff for next round
     betaEff = betaEff(beta, K, c.i_count, totalVertices);
+
+    // Break the loop if no infectious vertices remain.
+    if (c.i_count <= 0) break;
+
   }
 
   // Clean up MASS
