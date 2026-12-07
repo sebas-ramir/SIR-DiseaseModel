@@ -152,7 +152,8 @@ static inline void checkPopulation(const StateCounts& counts, uint64_t populatio
     }
 }
 
-/// Runs the sequential graph-based SIR simulation and reports every day to the writer, starting with day 0.
+/// Runs the sequential graph-based SIR simulation. The initial counts are reported as day -1 and the transition using draws for day d as day d,
+/// matching the MASS implementation. The loop always runs at least one transition and stops after the first day on which no vertex is infectious.
 /// DrawProvider must offer randomUnit(uint64_t originalId, int64_t day) returning a draw in [0, 1), such as SeededDraw.
 /// Each day uses only the states at the start of that day and applies all transitions together.
 /// Throws invalid_argument for out-of-range parameters or an empty graph and logic_error if S + I + R stops equaling N.
@@ -165,11 +166,10 @@ void Simulate_Graph(const ContactGraph& graph, const GraphParameters& parameters
     vector<VertexState> next(graph.vertexCount);
 
     StateCounts counts = countStates(current);
-    int64_t day = 0;
-    writer(day, counts.s, counts.i, counts.r);
+    writer(-1, counts.s, counts.i, counts.r);
 
     vector<double> pInfect;
-    while (counts.i > 0 && day < parameters.maxIter) {
+    for (int64_t day = 0; day < parameters.maxIter; ++day) {
         const double betaEff = effectiveBeta(parameters, counts.i, graph.vertexCount);
         buildInfectionTable(betaEff, graph.maxDegree, pInfect);
 
@@ -177,9 +177,11 @@ void Simulate_Graph(const ContactGraph& graph, const GraphParameters& parameters
         current.swap(next);
 
         counts = countStates(current);
-        ++day;
         checkPopulation(counts, graph.vertexCount, day);
         writer(day, counts.s, counts.i, counts.r);
+        if (counts.i == 0) {
+            break;
+        }
     }
 }
 
