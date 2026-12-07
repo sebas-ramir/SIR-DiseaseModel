@@ -1,0 +1,134 @@
+{
+  "model": "Sequential graph SIR",
+  "parameters": {
+    "beta": 0.05,
+    "K": 10,
+    "gamma": 0.1,
+    "prev": 0.01,
+    "seed": 12345,
+    "maxIter": 1000
+  },
+  "compiler": "g++ 13.3.0",
+  "build": "g++ -std=c++17 -O2 -ffp-contract=off sequential/sequential_run.cpp -o sequential_run",
+  "trials": "First invocation used the compiled defaults. The second and third supplied every model option explicitly.",
+  "verification": "Compared full CSV bytes for all three runs against an independent infectious-neighbor message-counting reference, checked graph sizes and unique undirected contact counts, and verified all daily counts, transitions, and termination. After the day labels moved to -1/0, each regenerated CSV was also checked row for row against the earlier independently verified baseline: all counts are identical and only the day labels shifted by one.",
+  "source_sha256": {
+    "sequential/contact_graph.h": "9f9c9c8c6b77e2a7b7758e1c992a34e6480eb1bad014d1d92609506fb2beeb65",
+    "sequential/graph_input.cpp": "6b599658ec1ad77a58e116c97e09e7abcfddae66e87ed6abfc44b213f1f51302",
+    "sequential/graph_sir.cpp": "98ae7df2cfbca2c030cf95aecebfc84cbcffbcf32f6e44f0b4863b7d451cc373",
+    "sequential/population_sir.cpp": "5e97243e8bcdd30e1091f8c9e210252862caf63cb977dd70b648c17ff4fa1cec",
+    "sequential/seeded_draw.cpp": "cb919e8317143dbd601ca63f31ab996efe652e7847f3233cf3d1b0a6aca866fa",
+    "sequential/sequential_run.cpp": "7c4b698e5993cbfc3d1ed8b9305a96194a6cca54ff81f78eaadfa9f8430ed226",
+    "sequential/trajectory_writer.h": "5770d7ddcded5318dbceb7152d4ca6a1690d9f24172d863f2fbfbc3d5a9756af"
+  },
+  "datasets": {
+    "graph": {
+      "inputs": {
+        "data/synthetic/graph.txt": "60da2496f29e233e8bc66611f335955a998bb4ed31ff958c1715e55734e82b85"
+      },
+      "vertices": 3000,
+      "undirected_contacts": 1132501,
+      "trajectory": "graph.csv",
+      "trajectory_sha256": "acdb7bce3f03255b0de94f4e8d5b3848365902c6028ec1e3281eb5f74ef9f00e",
+      "initial_infectious": 32,
+      "peak_infectious": 2760,
+      "peak_day": 1,
+      "final_row": [
+        100,
+        0,
+        0,
+        3000
+      ],
+      "matching_sequential_runs": 3,
+      "all_days_match_independent_reference": true
+    },
+    "5000": {
+      "inputs": {
+        "data/synthetic/5000_profiles.txt": "2f6aebfc9121376627e429a85e228298849dff4ccf049ded1f508feed5b574c1",
+        "data/synthetic/5000_relationships.txt": "8c2acc151446f744be6f68942606dfcfcbbd3825408650e9b0a8d8fc32ced639"
+      },
+      "vertices": 5000,
+      "undirected_contacts": 93060,
+      "trajectory": "5000.csv",
+      "trajectory_sha256": "693619a1d1c2764f93ac05b539b67ed16740127d105d9982ecc072fb1dfe5a47",
+      "initial_infectious": 49,
+      "peak_infectious": 2110,
+      "peak_day": 7,
+      "final_row": [
+        100,
+        293,
+        0,
+        4707
+      ],
+      "matching_sequential_runs": 3,
+      "all_days_match_independent_reference": true
+    },
+    "500000": {
+      "inputs": {
+        "data/synthetic/500000_profiles.txt": "7cdf0f14169e978601fd1b93a16d12195c22a0da1181ed325c3fbc7794d1ae84",
+        "data/synthetic/500000_relationships.txt": "71e26a2db2a886c577e82371508903fce5821a688da15d0fbd48a549e1dc28c3"
+      },
+      "vertices": 500000,
+      "undirected_contacts": 9444997,
+      "trajectory": "500000.csv",
+      "trajectory_sha256": "4af804e241d407052091a62b50d8a187c0e75be661ef18cb30c492584e12c5f9",
+      "initial_infectious": 4963,
+      "peak_infectious": 213550,
+      "peak_day": 7,
+      "final_row": [
+        140,
+        32939,
+        0,
+        467061
+      ],
+      "matching_sequential_runs": 3,
+      "all_days_match_independent_reference": true
+    },
+    "5000000": {
+      "inputs": {
+        "data/synthetic/5000000_profiles.txt": "86cc5de3e01cd59f820e8362222269d6a6d9b3c1325edb04093455946c926ee0",
+        "data/synthetic/5000000_relationships.txt": "acbd989045b9ddc9b5440fc5892e90861786d526a742b240cf907562a05d6437"
+      },
+      "vertices": 5000000,
+      "undirected_contacts": 94145780,
+      "trajectory": "5000000.csv",
+      "trajectory_sha256": "575c21efebe1cf51942a9ff17987253e86ee83fb7c1025a79582fcaa75d4bb04",
+      "initial_infectious": 50294,
+      "peak_infectious": 2130396,
+      "peak_day": 7,
+      "final_row": [
+        169,
+        332075,
+        0,
+        4667925
+      ],
+      "matching_sequential_runs": 3,
+      "all_days_match_independent_reference": true
+    },
+    "pokec": {
+      "inputs": {
+        "data/pokec/pokec.adj": "41ba08ada2079ea713fd41a12ef653f30c7582a82478c0e1fcb1d2320af38859",
+        "data/pokec/soc-pokec-profiles.txt": "7137c760974108984050dd6eec67b1253e5269481ed38d7f2d38676214cc2e7a",
+        "data/pokec/soc-pokec-relationships.txt": "8edee20f3d56d31f0e2075528a2e6987e4a3e5445e8726b767e0a93ecc50a4a2"
+      },
+      "vertices": 1632803,
+      "undirected_contacts": 22301964,
+      "trajectory": "pokec.csv",
+      "trajectory_sha256": "804d78deecdffeb5055987c64fe6a1bdb06aa9739b9b54a08ef11642b65a35f3",
+      "initial_infectious": 16350,
+      "peak_infectious": 503560,
+      "peak_day": 7,
+      "final_row": [
+        168,
+        464355,
+        0,
+        1168448
+      ],
+      "matching_sequential_runs": 3,
+      "trial_input": "data/pokec/pokec.adj",
+      "additional_raw_input_run_matches": true,
+      "all_days_match_independent_reference": true
+    }
+  },
+  "day_labels": "Row 1 is the initial counts, labeled day -1. The transition that uses day d draws is labeled day d, so peak_day and final_row use these labels."
+}

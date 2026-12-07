@@ -22,10 +22,9 @@ CSS534 Team 5 uses a C++17 **SIR (Susceptible-Infectious-Removed) epidemic simul
 - [Quickstart Guide](#quickstart-guide)
   - [Prerequisites](#prerequisites)
   - [1. Clone the repository](#1-clone-the-repository)
-  - [Run the sequential simulator](#run-the-sequential-simulator)
-  - [2. Build the generator](#2-build-the-generator)
-  - [3. Generate a graph](#3-generate-a-graph)
-  - [4. Download the Pokec dataset](#4-download-the-pokec-dataset)
+  - [2. Run the quickstart script](#2-run-the-quickstart-script)
+  - [3. Run the sequential simulator](#3-run-the-sequential-simulator)
+- [Datasets and Graph Generator](#datasets-and-graph-generator)
 - [Verified sequential baselines](#verified-sequential-baselines)
 - [Repository Layout](#repository-layout)
 - [Roadmap](#roadmap)
@@ -172,9 +171,9 @@ If all four programs print supersteps in an identical format, light simulations 
 | Tool | Used for |
 | --- | --- |
 | `git` | Cloning the repository |
-| A C++17 compiler such as `g++` | Building the sequential runner and the optional graph generator |
-| `curl` and `gzip` | Downloading and extracting the Pokec dataset |
-| About 2.5 GB of free disk space | The Pokec dataset (0.6 GB download, 2.2 GB extracted) |
+| A C++17 compiler such as `g++` | Building the sequential runner |
+| `curl`, `gzip` and `sha256sum` | Downloading, extracting and verifying the datasets |
+| About 5 GB of free disk space | All datasets (about 1.2 GB download, 4.5 GB extracted) |
 
 ### 1. Clone the repository
 
@@ -183,129 +182,75 @@ git clone https://github.com/sebas-ramir/SIR-DiseaseModel.git
 cd SIR-DiseaseModel
 ```
 
-If you have an SSH key set up with GitHub, `git clone git@github.com:sebas-ramir/SIR-DiseaseModel.git` works too. Run all later commands from the repository root. The clone is small, because the Pokec dataset is not stored in git (see step 4).
+Run all later commands from the repository root. The clone is small, because the datasets are not stored in git.
 
-### Run the sequential simulator
-
-From the repository root, build the C++17 runner and compare its output on the included 3,000-vertex weighted graph with the saved baseline. The verification build used GCC 13.3.0 with floating-point contraction disabled.
+### 2. Run the quickstart script
 
 ```sh
-mkdir -p build
-g++ -std=c++17 -O2 -ffp-contract=off sequential/sequential_run.cpp -o build/sequential_run
-./build/sequential_run graph --weighted data/synthetic/graph.txt > build/graph.csv
-diff -u parallelized/results/sequential/graph.csv build/graph.csv
+./quickstart.sh
 ```
 
-A matching run gives an empty diff and exit status 0. The runner writes `day,S,I,R` to standard output and the loaded vertex and contact counts to standard error. The aggregate population model can run directly from initial counts and rates.
+The script downloads every dataset, checks each file against the SHA-256 in the [verification manifest](sequential/results/manifest.json), builds `build/sequential_run`, and checks the runner against the saved baseline. It is safe to run again: files that are already correct are skipped, and a missing or corrupted file is downloaded again. Everyone ends up with the same files in the same places:
+
+```text
+data/pokec/       soc-pokec-profiles.txt  soc-pokec-relationships.txt  pokec.adj
+data/synthetic/   graph.txt  {5000,500000,5000000}_{profiles,relationships}.txt
+build/            sequential_run
+```
+
+### 3. Run the sequential simulator
 
 ```sh
+./build/sequential_run graph --weighted data/synthetic/graph.txt > build/graph.csv
+diff -u sequential/results/graph.csv build/graph.csv
+```
+
+A matching run gives an empty diff. The runner writes `day,S,I,R` to standard output and the loaded vertex and contact counts to standard error. Other inputs and the population model:
+
+```sh
+./build/sequential_run graph                                  # data/pokec/pokec.adj by default
+./build/sequential_run graph --adj data/pokec/pokec.adj --prev=0 --maxIter=1
+./build/sequential_run graph --profiles data/synthetic/5000_profiles.txt \
+  --relationships data/synthetic/5000_relationships.txt
 ./build/sequential_run population --N 100 --I0 1 --beta 0.15 --gamma 0.10 --maxIter 10
 ```
 
-### 2. Build the generator
+## Datasets and Graph Generator
 
-```sh
-g++ -O2 -std=c++17 -o data/generator/GraphGen data/generator/*.cpp
-```
-
-### 3. Generate a graph
-
-Run it and enter the number of nodes when prompted. Thousands separators are accepted.
-
-```sh
-./data/generator/GraphGen
-Enter the desired number of nodes: 500,000
-```
-
-You can also pass the count as an argument, with an optional output directory:
-
-```sh
-./data/generator/GraphGen 500000
-./data/generator/GraphGen 500000 /path/to/output
-```
-
-Two files are written to `data/synthetic/` unless you give another output directory. They are named after the node count, so you can tell which run created them:
+The datasets live in two public GitHub releases, [`pokec-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) and [`synthetic-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/synthetic-data), because GitHub rejects files over 100 MB. `quickstart.sh` fetches them, and the extracted files are ignored by git.
 
 | File | Contents |
 | --- | --- |
-| `500000_relationships.txt` | Directed edges, one `source<TAB>target` pair per line, 1-based IDs, grouped by source, with no self-loops or duplicates |
-| `500000_profiles.txt` | One tab-separated profile per user: ID, public flag, completion percentage, gender, region, last login, registration date, age |
+| `data/pokec/soc-pokec-relationships.txt` | Pokec directed edges, one `source<TAB>target` pair per line (1,632,803 users, 30,622,564 relationships) |
+| `data/pokec/soc-pokec-profiles.txt` | One tab-separated profile per user, with the user ID in column 1 |
+| `data/pokec/pokec.adj` | Prepared adjacency lists for Pokec, read with `--adj` |
+| `data/synthetic/{5000,500000,5000000}_relationships.txt` and `_profiles.txt` | Generated graphs in the same layout as Pokec |
+| `data/synthetic/graph.txt` | Small weighted graph in `source=neighbor,weight;...` form, read with `--weighted` |
 
-A 5,000,000-node graph takes about 1.8 GB of disk space, so check your free space before generating very large graphs. Generated files are ignored by git because of their size.
+The readers treat each relationship as a mutual contact: they merge duplicates and reciprocal edges and skip self-loops, so Pokec's directed edges become one undirected contact each. Any implementation compared against the baselines must do the same. Original Pokec data is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html).
 
-#### Download the shared synthetic graphs
-
-The verified baselines (see [Verified sequential baselines](#verified-sequential-baselines)) were produced from the 5,000-, 500,000- and 5,000,000-node graphs. To compare against them, use these exact files instead of generating your own. They are published as compressed files in the public [`synthetic-data` release](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/synthetic-data), so **no GitHub login is needed**. Run this from the repository root:
-
-```sh
-cd data/synthetic
-BASE=https://github.com/sebas-ramir/SIR-DiseaseModel/releases/download/synthetic-data
-for n in 5000 500000 5000000; do
-  curl -fLO $BASE/${n}_relationships.txt.gz
-  curl -fLO $BASE/${n}_profiles.txt.gz
-done
-gzip -d *.txt.gz
-cd ../..
-```
-
-The 5,000,000-node pair is about 550 MB to download and 1.8 GB extracted, so download only the sizes you need. With the GitHub CLI, `gh release download synthetic-data --repo sebas-ramir/SIR-DiseaseModel --dir data/synthetic` fetches all six files in one step. The smaller `data/synthetic/graph.txt` is already in the repository.
-
-### 4. Download the Pokec dataset
-
-The real Pokec social network (1,632,803 users and 30,622,564 directed relationships) is too large for a normal git repository, because GitHub rejects files over 100 MB. It is hosted as compressed files in the [`pokec-data` release](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) instead. The release is public, so **no GitHub login is needed** to download it.
-
-From the repository root:
+To make a new synthetic graph, build and run the generator. It takes a node count (thousands separators are accepted) and an optional output directory, and writes `<nodes>_relationships.txt` and `<nodes>_profiles.txt` to `data/synthetic/` by default. A 5,000,000-node graph needs about 1.8 GB.
 
 ```sh
-cd data/pokec
-BASE=https://github.com/sebas-ramir/SIR-DiseaseModel/releases/download/pokec-data
-curl -fLO $BASE/soc-pokec-relationships.txt.gz
-curl -fLO $BASE/soc-pokec-profiles.txt.gz
-gzip -d soc-pokec-relationships.txt.gz soc-pokec-profiles.txt.gz
-cd ../..
+g++ -O2 -std=c++17 -o data/generator/GraphGen data/generator/*.cpp
+./data/generator/GraphGen 500000 [/path/to/output]
 ```
 
-If you have the GitHub CLI, `gh release download pokec-data --repo sebas-ramir/SIR-DiseaseModel --dir data/pokec` fetches both files in one step. The original dataset is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html).
-
-The extracted files are ignored by git, so they never end up in a commit by accident:
-
-| File | Size | Contents |
-| --- | --- | --- |
-| `soc-pokec-relationships.txt` | 404 MB | Directed edges, one `source<TAB>target` pair per line |
-| `soc-pokec-profiles.txt` | 1.7 GB | One tab-separated profile per user, with the user ID in column 1 |
-
-The generated graphs use the same layout, so the same code can read either one.
-
-Run Pokec directly from the two extracted files. The reader treats each relationship as a mutual contact, merges duplicates and reciprocal edges, and skips self-loops. Use the same two options for a generated profiles/relationships pair.
-
-```sh
-./build/sequential_run graph --profiles data/pokec/soc-pokec-profiles.txt \
-  --relationships data/pokec/soc-pokec-relationships.txt > build/pokec.csv
-diff -u parallelized/results/sequential/pokec.csv build/pokec.csv
-```
-
-If a prepared adjacency file is available, use `--adj FILE`. Invoking `graph` without an input selector uses `data/pokec/pokec.adj`.
+The generator uses a fixed seed, but a regenerated graph is not guaranteed to match the shared files byte for byte (profile fields can differ between generator versions, and the C++ random distributions can differ between compilers and standard libraries). To compare against the baselines, use the downloaded files.
 
 ## Verified sequential baselines
 
-Each dataset produced byte-identical CSVs in three sequential runs using the graph option defaults, including seed `12345`. An independent implementation reproduced every daily count, and the baselines regenerated after the day labels moved to −1/0 match those counts row for row. The prepared and raw Pokec inputs also produced identical trajectories. The manifest records the compiler, parameters, and SHA-256 hashes of the inputs, source files, and baseline CSVs. [Verification manifest](parallelized/results/sequential/manifest.json)
+Each dataset produced byte-identical CSVs in three sequential runs using the graph option defaults, including seed `12345`. An independent implementation reproduced every daily count, and the baselines regenerated after the day labels moved to −1/0 match those counts row for row. The prepared and raw Pokec inputs also produced identical trajectories. The manifest records the compiler, parameters, and SHA-256 hashes of the inputs, source files, and baseline CSVs. [Verification manifest](sequential/results/manifest.json)
 
 | Dataset and daily CSV | Vertices | Final day | Final susceptible | Final removed |
 | --- | ---: | ---: | ---: | ---: |
-| [Weighted synthetic graph](parallelized/results/sequential/graph.csv) | 3,000 | 100 | 0 | 3,000 |
-| [Synthetic 5K](parallelized/results/sequential/5000.csv) | 5,000 | 100 | 293 | 4,707 |
-| [Synthetic 500K](parallelized/results/sequential/500000.csv) | 500,000 | 140 | 32,939 | 467,061 |
-| [Synthetic 5M](parallelized/results/sequential/5000000.csv) | 5,000,000 | 169 | 332,075 | 4,667,925 |
-| [Pokec](parallelized/results/sequential/pokec.csv) | 1,632,803 | 168 | 464,355 | 1,168,448 |
+| [Weighted synthetic graph](sequential/results/graph.csv) | 3,000 | 100 | 0 | 3,000 |
+| [Synthetic 5K](sequential/results/5000.csv) | 5,000 | 100 | 293 | 4,707 |
+| [Synthetic 500K](sequential/results/500000.csv) | 500,000 | 140 | 32,939 | 467,061 |
+| [Synthetic 5M](sequential/results/5000000.csv) | 5,000,000 | 169 | 332,075 | 4,667,925 |
+| [Pokec](sequential/results/pokec.csv) | 1,632,803 | 168 | 464,355 | 1,168,448 |
 
-The baselines were produced from the exact synthetic files in the [`synthetic-data` release](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/synthetic-data) and the Pokec files from the [`pokec-data` release](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data). The manifest lists the SHA-256 of every input. Before comparing results, confirm that your extracted files are identical, for example:
-
-```sh
-sha256sum data/synthetic/5000_profiles.txt data/synthetic/5000_relationships.txt
-grep -A3 '"5000": {' parallelized/results/sequential/manifest.json
-```
-
-Every verified trajectory ended when the infectious count reached zero. To check a parallel implementation, use the matching graph and parameters and compare its full daily CSV with the corresponding baseline.
+The baselines were produced from the exact dataset files that `quickstart.sh` downloads. The manifest lists the SHA-256 of every input, and the script checks them, so a successful quickstart means you are comparing against the same data. Every verified trajectory ended when the infectious count reached zero. To check a parallel implementation, use the matching graph and parameters and compare its full daily CSV with the corresponding baseline.
 
 ## Repository Layout
 
@@ -316,7 +261,7 @@ Every verified trajectory ended when the infectious count reached zero. To check
 | [data/generator](data/generator/) | C++ graph generator |
 | [data/pokec](data/pokec/) | Pokec dataset (downloaded, not stored in git) |
 | [data/synthetic](data/synthetic/) | Generated graphs |
-| [sequential results](parallelized/results/sequential/) | Verified daily CSVs and their reproducibility manifest |
+| [sequential results](sequential/results/) | Verified daily CSVs and their reproducibility manifest |
 
 ## Roadmap
 
