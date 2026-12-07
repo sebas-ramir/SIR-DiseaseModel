@@ -1,24 +1,45 @@
-// Seeded draw provider — pseudocode only
-//
-// Bind the run's unsigned seed once. For each (original vertex ID, step), return
-// Uniform01(seed, vertexID, step). Repeated requests must give the same result
-// regardless of vertex traversal order or the order of earlier requests.
-//
-// Proposed shared random draw for reproducibility across frameworks
-//
-// FUNCTION Uniform01(seed, vertexID, step)
-//   Use unsigned 64-bit words and logical right shifts throughout the hash.
-//   Encode step -1 as the all-ones word. Keep original numeric vertex IDs.
-//   Set h = Mix64(seed).
-//   Set h = Mix64(h XOR vertexID).
-//   Set h = Mix64(h XOR the unsigned 64-bit encoding of step).
-//   Take the upper 53 bits of h and divide by 2^53 in binary64 to return u in [0, 1).
-// END FUNCTION
-//
-// FUNCTION Mix64(word)
-//   Apply the SplitMix64 mixing sequence. Additions and products wrap modulo 2^64.
-//   Add 0x9E3779B97F4A7C15 to word.
-//   Replace word with (word XOR (word shifted right by 30)) × 0xBF58476D1CE4E5B9.
-//   Replace word with (word XOR (word shifted right by 27)) × 0x94D049BB133111EB.
-//   Return word XOR (word shifted right by 31).
-// END FUNCTION
+#ifndef SEEDED_DRAW_CPP
+#define SEEDED_DRAW_CPP
+
+#include <cstdint>
+
+/// Applies one stateless SplitMix64 round to a single word.
+/// <returns>The mixed 64-bit word.</returns>
+static inline uint64_t splitmix64(uint64_t word) {
+    word += 0x9E3779B97F4A7C15ULL;
+    word = (word ^ (word >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    word = (word ^ (word >> 27)) * 0x94D049BB133111EBULL;
+    return word ^ (word >> 31);
+}
+
+
+/// Provides reproducible uniform draws keyed on (seed, vertex ID, day).
+class SeededDraw {
+public:
+    /// Initializes a new instance of the SeededDraw class.
+    
+    explicit SeededDraw(uint64_t seed) : seed_(seed) {}
+
+    
+    /// Computes the upper 53 bits of the hash for a vertex and day, before conversion to binary64.
+    /// <returns>An integer in [0, 2^53).</returns>
+    uint64_t Bits53(uint64_t vertexId, int64_t day) const {
+        uint64_t h = splitmix64(seed_ ^ vertexId);
+        h = splitmix64(h ^ static_cast<uint64_t>(day));
+        return h >> 11;
+    }
+
+    
+    /// Computes a uniform draw in [0, 1) for a vertex and day.
+    /// <returns>The value <c>Bits53(vertexId, day) * 2^-53</c> as a binary64.</returns>
+    double randomUnit(uint64_t vertexId, int64_t day) const {
+        return static_cast<double>(Bits53(vertexId, day)) * (1.0 / 9007199254740992.0);  // 2^-53
+    }
+
+
+private:
+    /// The unsigned 64-bit seed bound for the whole run.
+    uint64_t seed_;
+};
+
+#endif  // SEEDED_DRAW_CPP
