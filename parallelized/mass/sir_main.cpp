@@ -112,7 +112,6 @@ static void logCounts(std::ofstream& out, int day, const Counts& c) {
 // Main logic 
 // ###########################################################
 
-
 // Main function
 int main(int argc, char* argv[]) {
   // Check arg count
@@ -157,18 +156,19 @@ int main(int argc, char* argv[]) {
   std::cout << "\n[LOG] MASS::init..." << std::endl;
   MASS::init(massArgs, nProc, nThreads);
 
-  // Start the timer
-  Timer total;  
-  total.start();
-
   // Load the graph
-  std::cout << "[LOG] Loading graph: " << graphFile << std::endl;
+  std::cout << "[LOG] Start the timer! Loading graph: " << graphFile << std::endl;
+
+  // Start the timer
+  Timer load_timer;  
+  load_timer.start();
+
   GraphPlacesConfig cfg;
   cfg.handle = PLACES_HANDLE;
   cfg.className = "SIRVertex";
   cfg.argument = nullptr;
   cfg.argumentSize = 0;
-  cfg.directed = true;
+  cfg.directed = false;
   cfg.indexOrder = GraphTopology::IndexOrder::LEXICOGRAPHIC;
   cfg.partitionScheme = PartitionScheme::BLOCK;     // Taken from pagerank_main.cpp
   cfg.combinerOp = GraphCombinerOp::NONE;
@@ -182,9 +182,16 @@ int main(int argc, char* argv[]) {
   InitArgs iArgs{prev_0, gammaRate, seed};
   gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
 
+  // Stop the load timer
+  load_timer.stop()
 
   // DEBUG: cPrint out vertex IDs:
   // gp->callAll("SIRVertex::print", (void**)nullptr, 0);
+
+  // Start the execution timer
+  std::cout << "[LOG] Start the timer! Beginning Execution" << std::endl;
+  Timer execution_timer;
+  execution_timer.start()
 
   // Open an output file for recording the state of each day
   std::ofstream csv;
@@ -204,11 +211,9 @@ int main(int argc, char* argv[]) {
     StepArgs sArgs{be, day};
 
     // Exchange neighbor states among vertices
-
     gp->exchangeNeighbors("SIRVertex::scatter");
 
     // Update vertex states
-
     gp->callAll("SIRVertex::update", &sArgs, sizeof(sArgs));
 
     // Collect the counts
@@ -226,13 +231,13 @@ int main(int argc, char* argv[]) {
   }
 
   // Record execution time
-  total.stop();
+  execution_timer.stop();
   std::cout << "\n--- RESULTS ---" << std::endl;
-  std::cout << "Total simulation time: " << std::fixed << std::setprecision(2)
-            << total.getElapsedMs() << " ms"
+  std::cout << "[METRIC] Loading time: " << std::fixed << std::setprecision(2)
+            << load_timer.getElapsedMs() << " ms"
             << "  (excludes MASS::init)" << std::endl;
-  std::cout << "[METRIC] sir.total=" << total.getElapsedMs() << std::endl;
-
+  std::cout << "[METRIC] Execution time: " << std::fixed << std::setprecision(2)
+            << execution_timer.getElapsedMs() << " ms";
 
   // Clean up MASS
   std::cout << "\n[LOG] MASS::finish..." << std::endl;
