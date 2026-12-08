@@ -187,7 +187,6 @@ void* SIRVertex::collectState(void* argument) {
  * @return              nullptr (nothing to return)
  */
 void* SIRVertex::print(void* argument) {
-
     // Use MASS_base::log() instead of cout/cerr, if place is on remote machine it will not appear in master machine logs.
     std::ostringstream msg;
     msg.str("");     // 'Flush' any old contents
