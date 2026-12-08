@@ -23,7 +23,7 @@ struct ContactGraph {
     };
 
     NeighborRange neighborsOf(const uint64_t vertex) const {
-        return {.first = neighbors.cbegin() + offsets[vertex], .last = neighbors.cbegin() + offsets[vertex + 1]};
+        return {neighbors.cbegin() + offsets[vertex], neighbors.cbegin() + offsets[vertex + 1]};
     }
 };
 

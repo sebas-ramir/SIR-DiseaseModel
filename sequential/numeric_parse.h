@@ -7,9 +7,11 @@
 #include <string>
 #include <string_view>
 
+using namespace std;
+
 /// Parses text made only of decimal digits as an unsigned 64-bit integer.
 /// <returns>True if the whole text was a valid number that fits in 64 bits.</returns>
-inline bool parseUnsigned(std::string_view text, uint64_t& value) {
+inline bool parseUnsigned(string_view text, uint64_t& value) {
     if (text.empty()) {
         return false;
     }
@@ -19,7 +21,7 @@ inline bool parseUnsigned(std::string_view text, uint64_t& value) {
             return false;
         }
         const auto digit = static_cast<uint64_t>(c - '0');
-        if (result > (std::numeric_limits<uint64_t>::max() - digit) / 10) {
+        if (result > (numeric_limits<uint64_t>::max() - digit) / 10) {
             return false;
         }
         result = result * 10 + digit;
@@ -29,9 +31,9 @@ inline bool parseUnsigned(std::string_view text, uint64_t& value) {
 }
 
 /// Parses a decimal floating-point number; rejects empty text and trailing characters.
-inline bool parseDouble(const std::string& text, double& value) {
+inline bool parseDouble(const string& text, double& value) {
     char* end = nullptr;
-    value = std::strtod(text.c_str(), &end);
+    value = strtod(text.c_str(), &end);
     return !text.empty() && end == text.c_str() + text.size();
 }
 

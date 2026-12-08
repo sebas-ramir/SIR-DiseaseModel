@@ -9,7 +9,7 @@
 # checks it against the saved baseline. Safe to re-run: files that are already present
 # and correct are skipped, and anything missing or corrupted is downloaded again.
 #
-# Usage (from anywhere inside the repository):  ./quickstart.sh
+# Usage from the repository root: ./quickstart.sh
 # Needs: curl, gzip, sha256sum (or shasum), g++ (override with CXX=...), about 5 GB of free disk space.
 
 set -euo pipefail
@@ -133,7 +133,7 @@ mkdir -p build
 echo "== Checking the runner against the saved baseline"
 BASELINE="sequential/results/graph.csv"
 if [[ -f "$BASELINE" ]]; then
-  if ./build/sequential_run graph --weighted data/synthetic/graph.txt 2>/dev/null | diff -q - "$BASELINE" >/dev/null; then
+  if ./build/sequential_run graph --weighted data/synthetic/graph.txt --format csv 2>/dev/null | diff -q - "$BASELINE" >/dev/null; then
     echo "  PASS     graph output matches $BASELINE"
   else
     die "FAIL: graph output differs from $BASELINE"

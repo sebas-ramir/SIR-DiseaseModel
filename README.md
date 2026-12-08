@@ -6,24 +6,22 @@
 </div>
 <br/>
 
-CSS534 Team 5 uses a C++17 **SIR (Susceptible-Infectious-Removed) epidemic simulation** as the sequential reference for planned implementations in **MPI**, **Hadoop Streaming**, **Pregel+**, and **MASS C++**. In the graph model, the fraction of the population that is infectious can reduce transmission per contact. Each infectious individual has the same recovery probability γ each day. Each superstep uses the states at the start of the day and applies all transitions together. Every graph implementation should produce the same trajectory for the same graph, parameters, and seed.
+CSS534 Team 5 uses a C++17 **SIR (Susceptible-Infectious-Removed) epidemic simulation** as the reference for comparing implementations in **MPI**, **Hadoop Streaming**, **Pregel+**, and **MASS C++**. In the graph model, the fraction of the population that is infectious can reduce transmission per contact. Each infectious individual has the same recovery probability γ each day. Each superstep uses the states at the start of the day and applies all transitions together. Every graph implementation should produce the same trajectory for the same graph, parameters, and seed.
 
 ## Table of Contents
 - [Model State](#model-state)
 - [Parameters](#parameters)
 - [Termination and Output](#termination-and-output)
-- [Aggregate Population Model](#aggregate-population-model)
-  - [Update Rules](#update-rules)
 - [Graph-Based Model](#graph-based-model)
   - [Graph runner options](#graph-runner-options)
   - [Deterministic draws](#deterministic-draws)
   - [Definitions](#definitions)
 - [Visualizer Idea](#visualizer-idea)
 - [Quickstart Guide](#quickstart-guide)
-  - [Prerequisites](#prerequisites)
   - [1. Clone the repository](#1-clone-the-repository)
   - [2. Run the quickstart script](#2-run-the-quickstart-script)
   - [3. Run the sequential simulator](#3-run-the-sequential-simulator)
+  - [4. Benchmark a graph](#4-benchmark-a-graph)
 - [Datasets and Graph Generator](#datasets-and-graph-generator)
 - [Verified sequential baselines](#verified-sequential-baselines)
 - [Repository Layout](#repository-layout)
@@ -56,58 +54,19 @@ Individuals move in one direction only: **Susceptible → Infectious → Removed
 
 | Parameter | Description | Constraints |
 | --- | --- | --- |
-| `T` | Maximum number of days (supersteps) to run | Integer, T ≥ 0 for the population model and T ≥ 1 for the graph model |
-| `N` | Total number of individuals | Integer, N > 0, constant |
-| `I(0)` | Infectious individuals at the start | Integer, ≥ 0 |
-| `R(0)` | Individuals already removed before the start | Integer, ≥ 0, and 0 ≤ I(0) + R(0) ≤ N |
-| `S(0)` | Susceptible individuals at the start | Calculated: S(0) = N − I(0) − R(0) |
-| `β` | Baseline transmission probability per contact per day on the graph, or daily transmission rate in the population model | Finite, in [0, 1] on the graph or ≥ 0 in the population model |
-| `γ` | Constant daily recovery probability per infectious vertex, or daily removal rate in the population model | Finite, in [0, 1] on the graph or ≥ 0 in the population model |
+| `T` | Maximum number of days (supersteps) to run, set by `--maxIter` | Integer, T ≥ 1 |
+| `N` | Number of vertices in the contact graph | Integer, N > 0, constant |
+| `prev` | Probability that a vertex starts infectious | Finite, in [0, 1] |
+| `β` | Baseline transmission probability per contact per day | Finite, in [0, 1] |
+| `γ` | Daily recovery probability per infectious vertex | Finite, in [0, 1] |
 | `P(t)` | Prevalence: the share of the population that is infectious, P(t) = I(t) / N, recalculated at the start of every superstep | 0 ≤ P(t) ≤ 1 |
 | `K` | How strongly the population reacts to rising prevalence | K ≥ 0, constant. K = 0 means no behavioral adjustment; larger K means transmission drops faster as prevalence rises |
 
 ## Termination and Output
 
-The simulation runs for at most `T` supersteps, one day each, and stops earlier if `I(t) = 0`. The trajectory writer emits the CSV header `day,S,I,R`, a row for the initial counts, and a row after each completed superstep, including the terminal day. The two models label the rows differently:
+In a terminal, each trajectory row shows labeled counts, for example `Day: 100, Susceptible: 293, Infectious: 0, Removed: 4707`. When stdout is piped or redirected, the runner writes CSV with the header `day,S,I,R`. Use `--format labeled` or `--format csv` to select the format explicitly. Day −1 records the initial states. Day 0 records the counts after the first update. The runner always completes that first update, then stops when the infectious count reaches zero or it has completed `--maxIter` updates. The final row is included.
 
-| Model | Initial row | Row after superstep `k` (k = 1, 2, …) | Stops |
-| --- | --- | --- | --- |
-| Population | day 0 | day `k` | Before a superstep that would start with `I = 0` |
-| Graph (sequential and MASS) | day −1 | day `k − 1`, the day whose draws it used | After the first superstep that ends with `I = 0`, so at least one superstep always runs |
-
-All implementations must produce **deterministic and identical** population counts for the same input parameters. These conditions must hold throughout: `S(t) ≥ 0`, `I(t) ≥ 0`, `R(t) ≥ 0`, and `S(t) + I(t) + R(t) = N`.
-
-## Aggregate Population Model
-
-The aggregate population model advances one day in five steps.
-
-1. **Calculates new infections** from the infection rate (β).
-2. **Calculates new removals** from the removal rate (γ).
-3. **Updates the population** by applying both changes at once, using the counts from the start of the superstep.
-4. **Records results**: the updated S, I and R counts and the current timestep.
-5. **Checks termination**: stops if the maximum number of supersteps is reached or the infectious population is zero.
-
-### Update Rules
-
-```
-NewInfections(t) = β × S(t) × I(t) / N
-NewRemovals(t)   = γ × I(t)
-```
-
-The population model rounds each expectation to the nearest integer, rounds exact halves up, and clamps the resulting counts to these bounds.
-
-```
-0 ≤ NewInfections(t) ≤ S(t)
-0 ≤ NewRemovals(t)   ≤ I(t)
-```
-
-Both transitions are applied simultaneously:
-
-```
-S(t + 1) = S(t) − NewInfections(t)
-I(t + 1) = I(t) + NewInfections(t) − NewRemovals(t)
-R(t + 1) = R(t) + NewRemovals(t)
-```
+For the same graph, parameters, and seed, each implementation should produce identical daily counts. Every row must satisfy `S + I + R = N`.
 
 ## Graph-Based Model
 
@@ -120,8 +79,6 @@ At the start of each day, compute `P = I/N` and `betaEff = beta / (1 + K*P)` onc
 | S | With `k` infected neighbors, becomes I if `u < pInfect[k]`, where `pInfect[k] = 1 - (1 - betaEff)^k` |
 | I | Becomes R if `u < gamma` |
 | R | Stays R |
-
-Bind the run’s seed once with `SeededDraw draw(seed)`. Each vertex uses `u = draw.randomUnit(vertexId, day)`. The graph model, like the MASS implementation, labels the initial counts day −1 and the transition that uses day `d` draws day `d`. It always runs at least one transition and stops after the first day with `I = 0`, so `--prev=0 --maxIter=1` emits two rows, day −1 and day 0.
 
 ### Graph runner options
 
@@ -136,12 +93,7 @@ The sequential `graph` subcommand accepts six optional SIR arguments. They also 
 | `--seed=value` | 12345 | Unsigned 64-bit integer |
 | `--maxIter=value` | 1000 | Maximum simulated days, integer ≥ 1 |
 
-The proposed distributed launcher takes positional arguments before the SIR options. The sequential `graph` subcommand uses its graph input selectors, as in the second example.
-
-```text
-<distributed-runner> user pass machinefile port nProc nThr graphFile [options]
-<sequential-runner> graph --adj data/pokec/pokec.adj --prev=0 --maxIter=1
-```
+Choose one input form: `--adj FILE`, `--weighted FILE`, or `--profiles FILE --relationships FILE`. With no input selector, the runner loads `data/pokec/pokec.adj`. Use `--format labeled|csv` to select the trajectory format and `--benchmark-csv FILE` to save a timing summary.
 
 ### Deterministic draws
 
@@ -153,7 +105,7 @@ h = splitmix64(h XOR uint64_t(day))
 u = binary64(h >> 11) × 2^-53
 ```
 
-Each SplitMix64 call adds the golden-ratio increment to its input and applies the mixing sequence using unsigned 64-bit arithmetic with wraparound and logical right shifts. Day −1 encodes as `UINT64_MAX`. The upper 53 bits yield a draw in `[0, 1)`. For seed `12345` and original vertex ID `10`, the integer `h >> 11` is `8360402008499304` on day −1 and `7144215298541084` on day 0. [Seeded draw implementation](sequential/seeded_draw.cpp) · [Sebastiano Vigna’s public-domain SplitMix64 source](https://prng.di.unimi.it/splitmix64.c)
+Each SplitMix64 call adds the golden-ratio increment to its input and applies the mixing sequence using unsigned 64-bit arithmetic with wraparound and logical right shifts. Day −1 encodes as `UINT64_MAX`. The upper 53 bits yield a draw in `[0, 1)`. For seed `12345` and original vertex ID `10`, the integer `h >> 11` is `8360402008499304` on day −1 and `7144215298541084` on day 0. [Seeded draw implementation](sequential/seeded_draw.h) · [Sebastiano Vigna’s public-domain SplitMix64 source](https://prng.di.unimi.it/splitmix64.c)
 
 ### Definitions
 
@@ -166,15 +118,6 @@ If all four programs print supersteps in an identical format, light simulations 
 
 ## Quickstart Guide
 
-### Prerequisites
-
-| Tool | Used for |
-| --- | --- |
-| `git` | Cloning the repository |
-| A C++17 compiler such as `g++` | Building the sequential runner |
-| `curl`, `gzip` and `sha256sum` | Downloading, extracting and verifying the datasets |
-| About 5 GB of free disk space | All datasets (about 1.2 GB download, 4.5 GB extracted) |
-
 ### 1. Clone the repository
 
 ```sh
@@ -182,7 +125,7 @@ git clone https://github.com/sebas-ramir/SIR-DiseaseModel.git
 cd SIR-DiseaseModel
 ```
 
-Run all later commands from the repository root. The clone is small, because the datasets are not stored in git.
+Run the remaining commands from the repository root on Linux or macOS with Bash, a C++17 compiler, `curl`, `gzip`, `diff`, and either `sha256sum` or `shasum`. Allow about 5 GB of free space for the datasets. Set `CXX` to select a compiler other than `g++`.
 
 ### 2. Run the quickstart script
 
@@ -190,7 +133,7 @@ Run all later commands from the repository root. The clone is small, because the
 ./quickstart.sh
 ```
 
-The script downloads every dataset, checks each file against the SHA-256 in the [verification manifest](sequential/results/manifest.json), builds `build/sequential_run`, and checks the runner against the saved baseline. It is safe to run again: files that are already correct are skipped, and a missing or corrupted file is downloaded again. Everyone ends up with the same files in the same places:
+The script checks the nine release files against the input hashes in the verification manifest. It downloads and extracts any missing or mismatched release file and verifies the weighted graph supplied with the repository. It then builds `build/sequential_run` and compares the weighted graph’s CSV output with `sequential/results/graph.csv`. A successful comparison prints `PASS`. [Verification manifest](sequential/results/manifest.json)
 
 ```text
 data/pokec/       soc-pokec-profiles.txt  soc-pokec-relationships.txt  pokec.adj
@@ -205,19 +148,41 @@ build/            sequential_run
 diff -u sequential/results/graph.csv build/graph.csv
 ```
 
-A matching run gives an empty diff. The runner writes `day,S,I,R` to standard output and the loaded vertex and contact counts to standard error. Other inputs and the population model:
+A matching run gives an empty diff. The redirected trajectory is saved as CSV. On standard error, the runner prints `[METRIC] Start time` before loading the graph, then the vertex and contact counts. After flushing the final trajectory row, it prints `[METRIC] End time` and `[METRIC] Elapsed time`. The timestamps are in UTC and elapsed time is in milliseconds. These lines appear with or without `--benchmark-csv`.
 
 ```sh
 ./build/sequential_run graph                                  # data/pokec/pokec.adj by default
 ./build/sequential_run graph --adj data/pokec/pokec.adj --prev=0 --maxIter=1
 ./build/sequential_run graph --profiles data/synthetic/5000_profiles.txt \
   --relationships data/synthetic/5000_relationships.txt
-./build/sequential_run population --N 100 --I0 1 --beta 0.15 --gamma 0.10 --maxIter 10
 ```
+
+### 4. Benchmark a graph
+
+Pass `--benchmark-csv FILE` to append one summary row per successful run. The runner creates the header on the first run and locks the file during each append. Use a separate path for the daily trajectory on stdout.
+
+```sh
+for trial in 1 2 3; do
+  ./build/sequential_run graph --weighted data/synthetic/graph.txt \
+    --seed=12345 --benchmark-csv build/benchmarks.csv > "build/graph-trial-${trial}.csv" || break
+done
+```
+
+Each row identifies the local sequential configuration (one compute node, one process, one thread), input format and paths, vertex and undirected contact counts, and all six effective model parameters. The final day and S/I/R counts match the last trajectory row. `completed_updates` excludes initialization on day −1. The stop reason is `extinction` when the final infectious count is zero and `max_iterations` otherwise.
+
+The UTC timestamps mark the start and end of the measured run. A monotonic clock measures three durations in milliseconds.
+
+| Column | Interval |
+| --- | --- |
+| `load_ms` | Reading, constructing, and validating the graph |
+| `simulation_ms` | Vertex initialization through the final trajectory flush |
+| `total_ms` | Both phases combined, also printed as `[METRIC] Elapsed time` on stderr |
+
+Benchmark-file writes happen after timing ends. Compare the median `total_ms` of three trials with the same graph, model parameters, and trajectory output handling. For speedup relative to sequential, divide its median time by the parallel implementation’s median over the same interval.
 
 ## Datasets and Graph Generator
 
-The datasets live in two public GitHub releases, [`pokec-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) and [`synthetic-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/synthetic-data), because GitHub rejects files over 100 MB. `quickstart.sh` fetches them, and the extracted files are ignored by git.
+The large datasets live in two public GitHub releases, [`pokec-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) and [`synthetic-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/synthetic-data), because GitHub rejects files over 100 MB. `quickstart.sh` fetches them, and the extracted files are ignored by git.
 
 | File | Contents |
 | --- | --- |
@@ -233,7 +198,7 @@ To make a new synthetic graph, build and run the generator. It takes a node coun
 
 ```sh
 g++ -O2 -std=c++17 -o data/generator/GraphGen data/generator/*.cpp
-./data/generator/GraphGen 500000 [/path/to/output]
+./data/generator/GraphGen 500000 build/generated
 ```
 
 The generator uses a fixed seed, but a regenerated graph is not guaranteed to match the shared files byte for byte (profile fields can differ between generator versions, and the C++ random distributions can differ between compilers and standard libraries). To compare against the baselines, use the downloaded files.
@@ -256,7 +221,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 
 | Directory | Contents |
 | --- | --- |
-| [sequential](sequential/) | C++17 runner, graph readers, seeded draws, and both SIR models |
+| [sequential](sequential/) | C++17 graph runner, contact graph readers, seeded draws, and SIR transition rules |
 | [parallelized](parallelized/) | Folders for the MPI, Hadoop Streaming, Pregel+, and MASS C++ implementations |
 | [data/generator](data/generator/) | C++ graph generator |
 | [data/pokec](data/pokec/) | Pokec dataset (downloaded, not stored in git) |
@@ -267,12 +232,12 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 
 - [x] Sequential reference pseudocode
 - [x] Pokec-style synthetic graph generator
-- [x] Sequential graph and population implementations
+- [x] Sequential graph-based SIR implementation
 - [x] Three-run verification against an independent reference for four synthetic graphs and Pokec
 - [ ] MPI implementation
 - [ ] Hadoop Streaming implementation
 - [ ] Pregel+ implementation
-- [ ] MASS C++ implementation
+- [x] MASS C++ implementation
 - [ ] Compare each parallel framework’s daily CSVs with the sequential baselines
 - [ ] Benchmarks and performance comparison
 - [ ] Side-by-side visualizer for the four implementations
@@ -288,7 +253,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 ![MPI](https://img.shields.io/badge/MPI-planned-lightgrey?style=for-the-badge)
 ![Hadoop](https://img.shields.io/badge/Hadoop-planned-lightgrey?style=for-the-badge&logo=apachehadoop&logoColor=white)
 ![Pregel+](https://img.shields.io/badge/Pregel%2B-planned-lightgrey?style=for-the-badge)
-![MASS C++](https://img.shields.io/badge/MASS%20C%2B%2B-planned-lightgrey?style=for-the-badge)
+![MASS C++](https://img.shields.io/badge/MASS%20C%2B%2B-implemented-blue?style=for-the-badge)
 
 ## Acknowledgments
 * [Pokec social network dataset](https://snap.stanford.edu/data/soc-Pokec.html), Stanford Network Analysis Project (SNAP)
