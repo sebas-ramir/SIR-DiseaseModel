@@ -9,7 +9,8 @@
 #include "graph_input.cpp"
 #include "graph_sir.cpp"
 #include "population_sir.cpp"
-#include "seeded_draw.cpp"
+#include "seeded_draw.h"
+#include "timer.h"
 
 using namespace std;
 
@@ -79,9 +80,8 @@ private:
 
 /// Parses a finite floating-point number occupying the whole text.
 static double parseDoubleOption(const string& name, const string& text) {
-    char* end = nullptr;
-    const double value = strtod(text.c_str(), &end);
-    if (text.empty() || end != text.c_str() + text.size()) {
+    double value;
+    if (!parseDouble(text, value)) {
         throw UsageError("--" + name + " must be a number, got '" + text + "'");
     }
     return value;
@@ -104,35 +104,6 @@ static uint64_t parseSeedOption(const string& name, const string& text) {
     }
     return value;
 }
-
-/// Writes the trajectory as CSV to standard output, emitting the header before the first record.
-class CsvTrajectoryWriter {
-public:
-    explicit CsvTrajectoryWriter(ostream& out) : out_(out) {}
-
-    void operator()(int64_t day, int64_t s, int64_t i, int64_t r) {
-        if (!headerWritten_) {
-            out_ << "day,S,I,R\n";
-            headerWritten_ = true;
-        }
-        out_ << day << ',' << s << ',' << i << ',' << r << '\n';
-        if (!out_) {
-            throw runtime_error("Failed while writing the trajectory.");
-        }
-    }
-
-    /// Flushes the stream and reports a failure.
-    void finish() {
-        out_.flush();
-        if (!out_) {
-            throw runtime_error("Failed while flushing the trajectory.");
-        }
-    }
-
-private:
-    ostream& out_;
-    bool headerWritten_ = false;
-};
 
 /// Reads the required option, or throws UsageError.
 static string requireOption(Options& options, const string& name) {
@@ -227,6 +198,8 @@ int main(int argc, char** argv) {
             throw UsageError("choose a model: graph or population");
         }
         Options options(args, 2);
+        Timer total;
+        total.start();
         if (args[1] == "population") {
             runPopulation(options);
         } else if (args[1] == "graph") {
@@ -234,6 +207,8 @@ int main(int argc, char** argv) {
         } else {
             throw UsageError("unknown model '" + args[1] + "'");
         }
+        total.stop();
+        cerr << "[METRIC] sir.total=" << total.getElapsedMs() << '\n';
     } catch (const UsageError& e) {
         cerr << "error: " << e.what() << "\n";
         printUsage();
