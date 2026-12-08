@@ -11,15 +11,16 @@
   "compiler": "g++ 13.3.0",
   "build": "g++ -std=c++17 -O2 -ffp-contract=off sequential/sequential_run.cpp -o sequential_run",
   "trials": "First invocation used the compiled defaults. The second and third supplied every model option explicitly.",
-  "verification": "Compared full CSV bytes for all three runs against an independent infectious-neighbor message-counting reference, checked graph sizes and unique undirected contact counts, and verified all daily counts, transitions, and termination. After the day labels moved to -1/0, each regenerated CSV was also checked row for row against the earlier independently verified baseline: all counts are identical and only the day labels shifted by one.",
+  "verification": "Compared full CSV bytes for all three runs against an independent infectious-neighbor message-counting reference, checked graph sizes and unique undirected contact counts, and verified all daily counts, transitions, and termination. After the day labels moved to -1/0, each regenerated CSV was also checked row for row against the earlier independently verified baseline: all counts are identical and only the day labels shifted by one. The sources listed below were later reorganized; with them, every dataset (and both Pokec input forms) again matched its baseline byte for byte in three runs with the default options.",
   "source_sha256": {
-    "sequential/contact_graph.h": "9f9c9c8c6b77e2a7b7758e1c992a34e6480eb1bad014d1d92609506fb2beeb65",
-    "sequential/graph_input.cpp": "6b599658ec1ad77a58e116c97e09e7abcfddae66e87ed6abfc44b213f1f51302",
-    "sequential/graph_sir.cpp": "98ae7df2cfbca2c030cf95aecebfc84cbcffbcf32f6e44f0b4863b7d451cc373",
-    "sequential/population_sir.cpp": "5e97243e8bcdd30e1091f8c9e210252862caf63cb977dd70b648c17ff4fa1cec",
-    "sequential/seeded_draw.cpp": "cb919e8317143dbd601ca63f31ab996efe652e7847f3233cf3d1b0a6aca866fa",
-    "sequential/sequential_run.cpp": "7c4b698e5993cbfc3d1ed8b9305a96194a6cca54ff81f78eaadfa9f8430ed226",
-    "sequential/trajectory_writer.h": "5770d7ddcded5318dbceb7152d4ca6a1690d9f24172d863f2fbfbc3d5a9756af"
+    "sequential/contact_graph.h": "81dccb1e477436f9fa5a0b9a855093e6ab9a3c40aa2ea2ac3594a0d658fd3a39",
+    "sequential/graph_input.cpp": "bb9735558fc596d59f1bafcbbf8bfeda79a5fd5f5f1c5765d6da6b0f5917dc97",
+    "sequential/graph_model.h": "18f21de6eb0e626a325bb71d8361cbf3da12a0f1f9fe456dd5267b36018cfd0b",
+    "sequential/graph_sir.cpp": "b5fee857fb2e1fa436845f8f83167d3abd5236ae6c6bcb4fa522736ea24f25d1",
+    "sequential/numeric_parse.h": "442a316310651864d409033332b68fb17cc12c86cba0ace04e8c6d192c0b7eb7",
+    "sequential/seeded_draw.h": "f8453318db1de2a9038049df3c48dde278b81a87658ba375cc1838411a95719b",
+    "sequential/sequential_run.cpp": "7fe315eac7f118cff2475ad50254fc86ae314175781445b500863629f26d45db",
+    "sequential/timer.h": "94278a3d1ecfc9d5acdab1935cffb4a9b0f89a765cc9da3afea0a97da616ef04"
   },
   "datasets": {
     "graph": {

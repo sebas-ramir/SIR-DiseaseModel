@@ -18,33 +18,13 @@
 #include <vector>
 
 #include "contact_graph.h"
+#include "numeric_parse.h"
 
 using namespace std;
 
 /// Builds the message "file:row: problem" used for every input error.
 static inline string inputError(const string& path, uint64_t row, const string& problem) {
     return path + ":" + to_string(row) + ": " + problem;
-}
-
-/// Parses text made only of decimal digits as an unsigned 64-bit integer.
-/// <returns>True if the whole text was a valid number that fits in 64 bits.</returns>
-static inline bool parseUnsigned(string_view text, uint64_t& value) {
-    if (text.empty()) {
-        return false;
-    }
-    uint64_t result = 0;
-    for (char c : text) {
-        if (c < '0' || c > '9') {
-            return false;
-        }
-        const auto digit = static_cast<uint64_t>(c - '0');
-        if (result > (numeric_limits<uint64_t>::max() - digit) / 10) {
-            return false;
-        }
-        result = result * 10 + digit;
-    }
-    value = result;
-    return true;
 }
 
 /// Calls onRow(line, rowNumber) for every non-blank line of the file, with rows numbered from 1 (blank lines still count) and any trailing carriage return removed.
@@ -393,9 +373,8 @@ static ContactGraph Read_Weighted_Adjacency(const string& path) {
                 throw runtime_error(inputError(path, row, "malformed neighbor entry."));
             }
             const string weightText(entry.substr(comma + 1));
-            char* end = nullptr;
-            const double weight = strtod(weightText.c_str(), &end);
-            if (weightText.empty() || end != weightText.c_str() + weightText.size() || !isfinite(weight)) {
+            double weight;
+            if (!parseDouble(weightText, weight) || !isfinite(weight)) {
                 throw runtime_error(inputError(path, row, "malformed weight."));
             }
             builder.addContact(source, neighbor);
@@ -493,6 +472,21 @@ static ContactGraph Read_Prepared_Adjacency(const string& path) {
         }
     }
     return graph;
+}
+
+/// Writes "id neighborId ..." for every vertex, including those with no neighbors.
+inline void Write_Prepared_Adjacency(const ContactGraph& graph, ostream& out) {
+    for (uint64_t v = 0; v < graph.vertexCount; ++v) {
+        out << graph.originalId[v];
+        for (uint32_t w : graph.neighborsOf(v)) {
+            out << ' ' << graph.originalId[w];
+        }
+        out << '\n';
+    }
+    out.flush();
+    if (!out) {
+        throw runtime_error("Failed while writing the adjacency rows.");
+    }
 }
 
 #endif  // GRAPH_INPUT_CPP
