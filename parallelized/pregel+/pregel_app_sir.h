@@ -175,3 +175,12 @@ class SIRWorker_pregel:public Worker<SIRVertex_pregel, SIRAgg_pregel>
 			writer.write(buf);
 		}
 };
+
+class SIRCombiner_pregel:public Combiner<int>
+{
+	public:
+		virtual void combine(int & old, const int & new_msg)
+		{
+			old+=new_msg;
+		}
+};
