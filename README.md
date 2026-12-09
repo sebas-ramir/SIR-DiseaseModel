@@ -20,8 +20,9 @@ CSS534 Team 5 uses a C++17 **SIR (Susceptible-Infectious-Removed) epidemic simul
 - [Quickstart Guide](#quickstart-guide)
   - [1. Clone the repository](#1-clone-the-repository)
   - [2. Run the quickstart script](#2-run-the-quickstart-script)
-  - [3. Run the sequential simulator](#3-run-the-sequential-simulator)
-  - [4. Benchmark a graph](#4-benchmark-a-graph)
+  - [3. Run a single graph](#3-run-a-single-graph)
+  - [4. Run the sequential benchmark suite](#4-run-the-sequential-benchmark-suite)
+- [Hadoop Streaming](#hadoop-streaming)
 - [Datasets and Graph Generator](#datasets-and-graph-generator)
 - [Verified sequential baselines](#verified-sequential-baselines)
 - [Repository Layout](#repository-layout)
@@ -141,7 +142,7 @@ data/synthetic/   graph.txt  {5000,500000,5000000}_{profiles,relationships}.txt
 build/            sequential_run
 ```
 
-### 3. Run the sequential simulator
+### 3. Run a single graph
 
 ```sh
 ./build/sequential_run graph --weighted data/synthetic/graph.txt > build/graph.csv
@@ -157,18 +158,26 @@ A matching run gives an empty diff. The redirected trajectory is saved as CSV. O
   --relationships data/synthetic/5000_relationships.txt
 ```
 
-### 4. Benchmark a graph
+### 4. Run the sequential benchmark suite
 
-Pass `--benchmark-csv FILE` to append one summary row per successful run. The runner creates the header on the first run and locks the file during each append. Use a separate path for the daily trajectory on stdout.
+From Bash at the repository root on Linux or macOS, run the following command. When copying the repository to another machine, include the downloaded files under `data/` and the verified trajectories and manifest under `sequential/results/`.
 
 ```sh
-for trial in 1 2 3; do
-  ./build/sequential_run graph --weighted data/synthetic/graph.txt \
-    --seed=12345 --benchmark-csv build/benchmarks.csv > "build/graph-trial-${trial}.csv" || break
-done
+./sequential/sequential_run.cpp
 ```
 
-Each row identifies the local sequential configuration (one compute node, one process, one thread), input format and paths, vertex and undirected contact counts, and all six effective model parameters. The final day and S/I/R counts match the last trajectory row. `completed_updates` excludes initialization on day −1. The stop reason is `extinction` when the final infectious count is zero and `max_iterations` otherwise.
+The command compiles the simulator once on the current host with `g++ -std=c++17 -O2 -ffp-contract=off`. Set `CXX` to select another compiler. The Bash suite checks the SHA-256 hashes with `sha256sum` or `shasum`, then runs the weighted synthetic graph, 5K, 500K, 5M, and prepared Pokec in that order. Each trial starts a fresh process, loads the graph, and uses the six parameters in the read-only manifest, including seed `12345`. The terminal shows the hostname, each trial’s start, end and elapsed time, and each graph’s median.
+
+After all 15 trials match the verified daily trajectories, the suite publishes both timing CSVs in `sequential/results/`. Each successful run replaces the previous measurements in that checkout.
+
+| File | Contents |
+| --- | --- |
+| `graph.csv`, `5000.csv`, `500000.csv`, `5000000.csv`, `pokec.csv` | One verified daily S/I/R trajectory per dataset. All three trials produce identical counts. |
+| `benchmarks.csv` | All 15 timing records with dataset, trial number and hostname. Each row also includes the one-node, one-process, one-thread configuration, graph size, model parameters, UTC start and end times, and final counts. |
+| `benchmark_medians.csv` | One row per dataset. `median_total_ms` is the middle of its three measured total times and `median_trial` identifies the corresponding row in `benchmarks.csv`. |
+| `manifest.json` | Read-only reference for model parameters, graph sizes, and SHA-256 checksums. |
+
+To collect timings for a single graph, add `--benchmark-csv build/single-graph.csv` to a `graph` command. Each run appends one row. In both modes the final day and S/I/R counts match the last trajectory row. `completed_updates` excludes initialization on day −1. The stop reason is `extinction` when the final infectious count is zero and `max_iterations` otherwise.
 
 The UTC timestamps mark the start and end of the measured run. A monotonic clock measures three durations in milliseconds.
 
@@ -178,7 +187,50 @@ The UTC timestamps mark the start and end of the measured run. A monotonic clock
 | `simulation_ms` | Vertex initialization through the final trajectory flush |
 | `total_ms` | Both phases combined, also printed as `[METRIC] Elapsed time` on stderr |
 
-Benchmark-file writes happen after timing ends. Compare the median `total_ms` of three trials with the same graph, model parameters, and trajectory output handling. For speedup relative to sequential, divide its median time by the parallel implementation’s median over the same interval.
+Compilation, checksum verification, and benchmark-file writes happen outside the timed interval. To calculate speedup, divide the sequential median by the parallel median for the same graph, parameters, and timing interval.
+
+## Hadoop Streaming
+
+After the quickstart downloads the data, build the C++ workers and check the local Program 3 pipeline. The driver runs `mapper | sort | reducer` once per simulated day and writes the trajectory to stdout.
+
+```sh
+cd parallelized/hadoop
+make
+./test.sh graph > ../../build/hadoop-local.csv
+diff -u ../../sequential/results/graph.csv ../../build/hadoop-local.csv
+```
+
+From the same directory, submit to a **running cluster** with Hadoop Streaming and HDFS:
+
+```sh
+./run.sh graph --reducers 2 --output ../../build/hadoop-cluster.csv
+diff -u ../../sequential/results/graph.csv ../../build/hadoop-cluster.csv
+```
+
+The launcher uses `hadoop jar` and `hdfs dfs`. Set `HADOOP_HOME` or `HADOOP_STREAMING_JAR` to locate the Streaming JAR. Use `HADOOP` and `HDFS` for alternate launcher paths. Worker binaries must run on the cluster nodes. Each run logs its HDFS working directory to stderr. Use `--work DIR` to select a fresh directory explicitly. The map-only job initializes the graph, then each daily job reads the previous job’s full output directory and reports state counts through counters.
+
+**Disposable course cluster only.** The following wrapper clears temporary cluster data, reformats HDFS with the Program 3 helpers, runs the simulation, then stops the services. Replace `WORKERS` with the name of a worker list in `$HADOOP_HOME/etc/hadoop/`.
+
+```sh
+./all.sh WORKERS graph --reducers 2 > ../../build/hadoop-course.csv
+```
+
+### Hadoop benchmark
+
+`benchmark.sh` runs the five datasets three times each and saves every trial and the median elapsed time, like the sequential benchmark. It matches the MASS configuration of 4 processes with 2 threads as 4 compute nodes with 8 reducers (two tasks per node), and limits the tasks running at once to 8. YARN decides where they run, so two per node depends on the cluster's resource settings.
+
+**Disposable course cluster only:** it reformats HDFS once, runs all trials, then stops the cluster. `WORKERS` is a worker list in `$HADOOP_HOME/etc/hadoop/` naming the four nodes. The full suite takes many hours, so run it with `nohup`:
+
+```sh
+cd parallelized/hadoop
+nohup ./benchmark.sh WORKERS > benchmark.log 2>&1 &
+```
+
+Each trial must reproduce the sequential baseline byte for byte. If a run stops, repeat the command: verified trials are kept and skipped unless the code, parameters, worker list or host changed. Results go to `parallelized/hadoop/results/` (`benchmarks.csv`, `benchmark_medians.csv` and per-trial `logs/`) and update as each dataset finishes. Name datasets after `WORKERS` to run only those. A worker list with another node count writes to `results/nodes-N/`, with two reducers per node, for scaling comparisons.
+
+Dataset names are `graph` (weighted synthetic), `5000`, `500000`, `5000000` (generated pairs), and `pokec` (prepared adjacency). For other files use `--adj FILE`, `--weighted FILE`, or `--profiles FILE --relationships FILE`. All three scripts accept the six graph model options. Without `--output`, the trajectory goes to stdout and metrics and diagnostics go to stderr.
+
+The scripts report the trajectory and times the same way the sequential runner does: labeled lines in a terminal, CSV when redirected or written with `--output`, and `--format labeled|csv` to choose. Standard error carries `[METRIC] Start time`, `End time` and `Elapsed time`, followed by the Hadoop phases: preparation, staging, initialization job, daily jobs and average daily job time. `--benchmark-csv FILE` appends a row with the sequential runner's columns (`load_ms` is preparation plus staging, `processes` is the reducer count). On a cluster it also needs `--nodes N`; `all.sh` takes the count from the worker list.
 
 ## Datasets and Graph Generator
 
@@ -226,7 +278,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 | [data/generator](data/generator/) | C++ graph generator |
 | [data/pokec](data/pokec/) | Pokec dataset (downloaded, not stored in git) |
 | [data/synthetic](data/synthetic/) | Generated graphs |
-| [sequential results](sequential/results/) | Verified daily CSVs and their reproducibility manifest |
+| [sequential results](sequential/results/) | Verified daily CSVs, reproducibility manifest, and timing CSVs produced by the benchmark suite |
 
 ## Roadmap
 
@@ -235,7 +287,8 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 - [x] Sequential graph-based SIR implementation
 - [x] Three-run verification against an independent reference for four synthetic graphs and Pokec
 - [ ] MPI implementation
-- [ ] Hadoop Streaming implementation
+- [x] Hadoop Streaming workers and iterative driver, with local baseline verification
+- [ ] Verify Hadoop Streaming on HDFS with one and two reducers
 - [ ] Pregel+ implementation
 - [x] MASS C++ implementation
 - [ ] Compare each parallel framework’s daily CSVs with the sequential baselines
@@ -251,7 +304,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 ## Tech Used
 ![C++](https://img.shields.io/badge/c++-%2300599C.svg?style=for-the-badge&logo=c%2B%2B&logoColor=white)
 ![MPI](https://img.shields.io/badge/MPI-planned-lightgrey?style=for-the-badge)
-![Hadoop](https://img.shields.io/badge/Hadoop-planned-lightgrey?style=for-the-badge&logo=apachehadoop&logoColor=white)
+![Hadoop](https://img.shields.io/badge/Hadoop-Streaming-yellow?style=for-the-badge&logo=apachehadoop&logoColor=white)
 ![Pregel+](https://img.shields.io/badge/Pregel%2B-planned-lightgrey?style=for-the-badge)
 ![MASS C++](https://img.shields.io/badge/MASS%20C%2B%2B-implemented-blue?style=for-the-badge)
 
