@@ -1,0 +1,149 @@
+#include "basic/pregel-dev.h"
+#include "../../sequential/seeded_draw.h"
+#include "../../sequential/graph_model.h" // GraphParameters, effectiveBeta, InfectionTable
+#include <float.h>
+using namespace std;
+
+//input line format: vertexID=neighbor1,weight1;neighbor2,weight2;...
+
+//output line format: v \t shortest_path_length  previous_vertex_on_shorest_path
+//previous_vertex_on_shorest_path=-1 for source vertex
+
+GraphParameters P;                // set in pregel_sir() before worker.run()
+SeededDraw* DRAW;                 
+InfectionTable TABLE;             // one table per worker is okay because it's deterministic 
+
+struct SIREdge_pregel
+{
+	double len;
+	int nb;
+};
+
+ibinstream & operator<<(ibinstream & m, const SIREdge_pregel & v){
+	m<<v.len;
+	m<<v.nb;
+	return m;
+}
+
+obinstream & operator>>(obinstream & m, SIREdge_pregel & v){
+	m>>v.len;
+	m>>v.nb;
+	return m;
+}
+
+//====================================
+
+struct SIRValue_pregel{ 
+    char state; 
+    int infStep; // step upon which infected 
+    int recStep; // step upon which recovered 
+    vector<VertexID> edges
+};
+
+ibinstream & operator<<(ibinstream & m, const SPValue_pregel & v){
+	m<<v.state;
+	m<<v.infStep;
+    m<<recStep; 
+	m<<v.edges;
+	return m;
+}
+
+obinstream & operator>>(obinstream & m, SPValue_pregel & v){
+	m>>v.state;
+	m>>v.infStep;
+    m>>recStep; 
+	m>>v.edges;
+	return m;
+}
+
+//====================================
+
+struct SIRMsg_pregel
+{
+	int i; // count infection
+};
+
+ibinstream & operator<<(ibinstream & m, const SIRMsg_pregel & v){
+	m<<v.i;
+	return m;
+}
+
+obinstream & operator>>(obinstream & m, SIRMsg_pregel & v){
+	m>>v.i;
+	return m;
+}
+
+//====================================
+
+class SIRVertex : public Vertex<VertexID, SIRValue_pregel, SIRMsg_pregel> {   
+public:
+    void broadcast() {
+        for (size_t i = 0; i < value().edges.size(); i++) {
+            send_message(value().edges[i], 1); // if infected, broadcast 1 to all neighbors 
+        }
+    }
+
+    virtual void compute(MessageContainer& msgs) {
+        SIRValue_pregel& v = value();
+        if (step_num() == 1) { // day -1: populate initial graph state
+            v.state = DRAW->randomUnit(id, initialGraphDay) < P.prev ? 'I' : 'S';
+            if (v.state == 'I') {
+                v.infStep = 1; 
+                broadcast(); 
+            } else vote_to_halt();
+            return;
+        }
+        int64_t day = step_num() - 2;
+        SIRTotals* g = (SIRTotals*)getAgg(); // totals from the previous day
+        TABLE.setBeta(effectiveBeta(P.beta, P.K, g->I, get_vnum())); 
+        double u = DRAW->randomUnit(id, day);
+
+        if (v.state == 'S') {
+            uint64_t k = 0;
+            for (MessageIter it = msgs.begin(); it != msgs.end(); ++it) { // sum up my infected neighbors 
+                k += *it;
+            }                                                       
+            if (u < TABLE.probability(k)) { // calculate odds of becoming infected this superstep 
+                v.state = I;  
+                v.infStep = step_num();  
+                broadcast();  // message my neighbors upon infection             
+                return; 
+            }
+            vote_to_halt(); // if I am susceptible but did not become infected, vote to halt. 
+        } else if (v.state == 'I') {
+            if(u < P.gamma) { // calculate odds of recovering this superstep 
+                v.state = 'R'; 
+                v.recStep = step_num(); 
+                vote_to_halt();
+                return; 
+            }
+            broadcast(); // if I did not recover, message my neighbors that I am infected. 
+        } else vote_to_halt();            
+    }
+};
+
+//====================================
+
+class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, double, double>
+{
+	private:
+		long total_infected;
+	public:
+		virtual void init(){
+			total_infected = 0;
+		}
+
+		virtual void stepPartial(PRVertex_pregel* v)
+		{
+			if(v->value().status == 'I') total_infected++;
+		}
+
+		virtual void stepFinal(double* part)
+		{
+			total_infected+=*part;
+		}
+
+		virtual double* finishPartial(){ return &total_infected; }
+		virtual double* finishFinal(){ return &total_infected; }
+};
+
