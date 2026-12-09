@@ -39,21 +39,21 @@ struct SIRValue_pregel{
     char state; 
     int infStep; // step upon which infected 
     int recStep; // step upon which recovered 
-    vector<VertexID> edges
+    vector<VertexID> edges; 
 };
 
-ibinstream & operator<<(ibinstream & m, const SPValue_pregel & v){
+ibinstream & operator<<(ibinstream & m, const SIRValue_pregel & v){
 	m<<v.state;
 	m<<v.infStep;
-    m<<recStep; 
+    m<<v.recStep; 
 	m<<v.edges;
 	return m;
 }
 
-obinstream & operator>>(obinstream & m, SPValue_pregel & v){
+obinstream & operator>>(obinstream & m, SIRValue_pregel & v){
 	m>>v.state;
 	m>>v.infStep;
-    m>>recStep; 
+    m>>v.recStep; 
 	m>>v.edges;
 	return m;
 }
@@ -77,13 +77,22 @@ obinstream & operator>>(obinstream & m, SIRMsg_pregel & v){
 
 //====================================
 
-class SIRVertex : public Vertex<VertexID, SIRValue_pregel, SIRMsg_pregel> {   
+struct SIRPartial { 
+    long long I;
+    long long newRec; 
+}; // sent from each worker each superstep
+
+struct SIRTotals { 
+    long long S;
+    long long I;
+    long long R; 
+}; // computed on the master, sent to all workers
+
+class SIRVertex_pregel : public Vertex<VertexID, SIRValue_pregel, int> {   
 public:
     void broadcast() {
         for (size_t i = 0; i < value().edges.size(); i++) {
-            SIRMsg_pregel msg;
-            msg.i = 1; 
-            send_message(value().edges[i], msg); // if infected, broadcast 1 to all neighbors 
+            send_message(value().edges[i], 1); // if infected, broadcast 1 to all neighbors 
         }
     }
 
@@ -108,7 +117,7 @@ public:
                 k += *it;
             }                                                       
             if (u < TABLE.probability(k)) { // calculate odds of becoming infected this superstep 
-                v.state = I;  
+                v.state = 'I';  
                 v.infStep = step_num();  
                 broadcast();  // message my neighbors upon infection             
                 return; 
@@ -128,16 +137,15 @@ public:
 
 //====================================
 
-struct SIRPartial { 
-    long long I;
-    long long newRec; 
-}; // sent from each worker each superstep
+ibinstream& operator<<(ibinstream& m, long long i) {
+    m.raw_bytes(&i, sizeof(long long));
+    return m;
+}
 
-struct SIRTotals { 
-    long long S;
-    long long I;
-    long long R; 
-}; // computed on the master, sent to all workers
+obinstream& operator>>(obinstream& m, long long& i) {
+    i = *(long long*)m.raw_bytes(sizeof(long long));
+    return m;
+}
 
 ibinstream& operator<<(ibinstream& m, const SIRPartial& p) {
     m<<p.I;
@@ -165,7 +173,7 @@ obinstream& operator>>(obinstream& m, SIRTotals& t) {
     return m; 
 }
 
-class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, long long, long long>
+class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, SIRPartial, SIRTotals>
 {
 	private:
 		SIRPartial part;                    
@@ -178,8 +186,8 @@ class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, long long, long long>
 
 		virtual void stepPartial(SIRVertex_pregel* v)
 		{
-			if(v->value().status == 'I') part.I++;
-            if (v->value().recStep == step_num()) newRec++;   // recovered this superstep   
+			if(v->value().state == 'I') part.I++;
+            if (v->value().recStep == step_num()) part.newRec++;   // recovered this superstep   
 		}
 
 		virtual void stepFinal(SIRPartial* p)
@@ -188,13 +196,15 @@ class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, long long, long long>
             part.newRec += p->newRec;
 		}
 
-		virtual double* finishPartial(){ return &part; }
-		virtual double* finishFinal(){ 
-            totals.I  = part.I; // part.I always counts total infected, so can use this directly 
+		virtual SIRPartial* finishPartial(){ return &part; }
+		virtual SIRTotals* finishFinal(){ 
+            totals.I  = part.I; // part.I always counts total infected
             totals.R += part.newRec; // increment total infected. state cannot change from R, so never decreases. 
             totals.S  = get_vnum() - totals.I - totals.R; // S is all other vertices 
             cout << "day " << step_num() - 2 << "," << totals.S << ","
                  << totals.I << "," << totals.R << endl;
+
+            if (step_num() - 2 >= P.maxIter - 1) forceTerminate();
             return &totals; }
 };
 
@@ -203,27 +213,20 @@ class SIRWorker_pregel:public Worker<SIRVertex_pregel, SIRAgg_pregel>
 	char buf[100];
 	public:
 
-		virtual SIRVertex_pregel* toVertex(char* line)
-		{
-			char * pch;
-			pch=strtok(line, "\t");
-			SIRVertex_pregel* v=new SIRVertex_pregel;
-			v->id=atoi(pch);
-			pch=strtok(NULL, " ");
-			int num=atoi(pch);
-			for(int i=0; i<num; i++)
-			{
-				pch=strtok(NULL, " ");
-				v->value().edges.push_back(atoi(pch));
-			}
-			return v;
-		}
+		virtual SIRVertex_pregel* toVertex(char* line) {
+            SIRVertex_pregel* v = new SIRVertex_pregel;
+            char* pch = strtok(line, " \t");
+            v->id = atoi(pch);
+            v->value().state = 'S'; v->value().infStep = -1; v->value().recStep = -1;
+            while ((pch = strtok(NULL, " \t")) != NULL)
+                v->value().edges.push_back(atoi(pch));
+            return v;
+        }
 
-		virtual void toline(SIRVertex_pregel* v, BufferedWriter & writer)
-		{
-			sprintf(buf, "%d\t%f\n", v->id, v->value().pr);
-			writer.write(buf);
-		}
+		virtual void toline(SIRVertex_pregel* v, BufferedWriter & writer) {
+            sprintf(buf, "%d\t%c %d %d\n", v->id, v->value().state, v->value().infStep, v->value().recStep);
+            writer.write(buf);
+        }
 };
 
 class SIRCombiner_pregel:public Combiner<int>
