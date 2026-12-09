@@ -1,0 +1,6 @@
+dataset,hostname,trials,median_trial,median_total_ms
+graph,"cssmpi10.uwb.edu",1,1,343.436852
+5000,"cssmpi10.uwb.edu",1,1,36.820695
+500000,"cssmpi10.uwb.edu",1,1,6992.051331
+5000000,"cssmpi10.uwb.edu",1,1,101839.745124
+pokec,"cssmpi10.uwb.edu",1,1,18221.244309

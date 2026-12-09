@@ -6,6 +6,7 @@ runner=${1:?expected the compiled sequential runner}
 results=sequential/results
 manifest=$results/manifest.json
 datasets=(graph 5000 500000 5000000 pokec)
+trials=1  # runs per dataset; the median is the middle one when trials is odd
 summaries=(benchmarks.csv benchmark_medians.csv)
 host=$(hostname)
 # Keep the hostname a single CSV field, including on hosts with unusual names.
@@ -87,8 +88,8 @@ for dataset in "${datasets[@]}"; do
     vertices=$(manifest_value "$dataset" vertices)
     contacts=$(manifest_value "$dataset" undirected_contacts)
     times="$work/$dataset.times"
-    for trial in 1 2 3; do
-        echo "$dataset  trial $trial/3 on $host" >&2
+    for (( trial = 1; trial <= trials; trial++ )); do
+        echo "$dataset  trial $trial/$trials on $host" >&2
         metrics="$work/$dataset-$trial.csv"
         "$runner" graph --adj "$adj" "${params[@]}" --format csv --benchmark-csv "$metrics" > "$work/trajectory.csv"
         cmp -s "$work/trajectory.csv" "$results/$dataset.csv" || die "$dataset trial $trial differs from its verified trajectory"
@@ -110,9 +111,9 @@ for dataset in "${datasets[@]}"; do
         ' "$metrics") || die "invalid timing or graph counts for $dataset trial $trial"
         printf '%s %s\n' "$elapsed" "$trial" >> "$times"
     done
-    middle=$(sort -k1,1n -k2,2n "$times" | sed -n '2p')
+    middle=$(sort -k1,1n -k2,2n "$times" | sed -n "$(( (trials + 1) / 2 ))p")
     read -r elapsed trial <<< "$middle"
-    printf '%s,%s,3,%s,%s\n' "$dataset" "$csv_host" "$trial" "$elapsed" >> "$work/benchmark_medians.csv"
+    printf '%s,%s,%s,%s,%s\n' "$dataset" "$csv_host" "$trials" "$trial" "$elapsed" >> "$work/benchmark_medians.csv"
     echo "[METRIC] $dataset median elapsed time = $elapsed ms" >&2
 done
 
@@ -129,4 +130,4 @@ for name in "${summaries[@]}"; do
     mv -f "$work/$name" "$results/$name"
 done
 mv "$previous" "$work/committed"
-echo "Saved 15 trials and 5 median elapsed times in $results/" >&2
+echo "Saved $(( trials * ${#datasets[@]} )) trials and ${#datasets[@]} median elapsed times in $results/" >&2

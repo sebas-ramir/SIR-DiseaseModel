@@ -49,7 +49,7 @@ public:
 /// Prints the usage text to standard error.
 static void printUsage() {
     cerr << "usage:\n"
-            "  ./sequential/sequential_run.cpp   (benchmark all five graphs, three trials each)\n"
+            "  ./sequential/sequential_run.cpp   (benchmark all five graphs, one trial each)\n"
             "  sequential_run graph [--adj F | --weighted F | --profiles F --relationships F]\n"
             "                       [--beta=v] [--K=v] [--gamma=v] [--prev=v] [--seed=v] [--maxIter=v]\n"
             "                       [--format labeled|csv] [--benchmark-csv FILE]\n"

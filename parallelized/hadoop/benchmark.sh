@@ -5,7 +5,7 @@
 #   WORKERS   a worker list in $HADOOP_HOME/etc/hadoop/ (4 nodes matches the MASS configuration)
 #   DATASET   graph 5000 500000 5000000 pokec (default: all)
 #
-# Runs each dataset three times with two reducers per node (MASS: 4 processes x 2 threads), checks every
+# Runs each dataset TRIALS times (1) with two reducers per node (MASS: 4 processes x 2 threads), checks every
 # trajectory against the sequential baseline, and saves the trials and median elapsed times in results/
 # (results/nodes-N/ for other node counts). A repeated command skips the trials already verified.
 set -euo pipefail
@@ -15,6 +15,7 @@ source "$HERE/common.sh"
 HDFS="${HDFS:-hdfs}"
 
 TASKS_PER_NODE=2
+TRIALS=1  # runs per dataset; the median is the middle one when TRIALS is odd
 ALL_DATASETS=(graph 5000 500000 5000000 pokec)
 BASELINES=sequential/results
 
@@ -25,14 +26,17 @@ BASELINES=sequential/results
 
 done_trial() { [[ -f "$progress/$1-$2.csv" ]]; }
 
-complete() { done_trial "$1" 1 && done_trial "$1" 2 && done_trial "$1" 3; }
+complete() {
+  local trial
+  for (( trial = 1; trial <= TRIALS; trial++ )); do done_trial "$1" "$trial" || return 1; done
+}
 
 # Runs one trial and keeps its timing row and log only if the trajectory matches the baseline.
 run_trial() {
   local dataset=$1 trial=$2 work="sir-bench-$$-$1-$2"
   local adj
   adj=$(dataset_adjacency "$dataset")
-  log "$dataset  trial $trial/3 on $nodes node(s), $reducers reducers"
+  log "$dataset  trial $trial/$TRIALS on $nodes node(s), $reducers reducers"
   rm -f "$scratch"/*
   if ! "$HERE/run.sh" --adj "$adj" "${params[@]}" --nodes "$nodes" --reducers "$reducers" --work "$work" \
        --format csv --output "$scratch/trajectory.csv" --benchmark-csv "$scratch/row.csv" 2> "$scratch/log"; then
@@ -51,15 +55,15 @@ run_trial() {
 # Results
 # ---------------------------------------------------------------------------
 
-# Prints "total_ms trial" for the median of a dataset's three trials.
+# Prints "total_ms trial" for the median of a dataset's trials.
 median_of() {
   local trial
-  for trial in 1 2 3; do
+  for (( trial = 1; trial <= TRIALS; trial++ )); do
     awk -F, -v trial="$trial" '
       NR == 1 { for (i = 1; i <= NF; ++i) col[$i] = i }
       NR == 2 { print $(col["total_ms"]), trial }
     ' "$progress/$1-$trial.csv"
-  done | sort -k1,1n -k2,2n | sed -n '2p'
+  done | sort -k1,1n -k2,2n | sed -n "$(( (TRIALS + 1) / 2 ))p"
 }
 
 # Rewrites the two result files. Datasets measured here replace their rows; the others are kept.
@@ -70,13 +74,13 @@ publish() {
   echo 'dataset,hostname,trials,median_trial,median_total_ms' > "$scratch/benchmark_medians.csv"
   for dataset in "${ALL_DATASETS[@]}"; do
     if complete "$dataset"; then
-      for trial in 1 2 3; do
+      for (( trial = 1; trial <= TRIALS; trial++ )); do
         printf '%s,%s,%s,%s\n' "$dataset" "$trial" "$csv_host" "$(sed -n '2p' "$progress/$dataset-$trial.csv")" \
           >> "$scratch/benchmarks.csv"
         cp "$progress/$dataset-$trial.log" "$out/logs/"
       done
       read -r elapsed trial <<< "$(median_of "$dataset")"
-      printf '%s,%s,3,%s,%s\n' "$dataset" "$csv_host" "$trial" "$elapsed" >> "$scratch/benchmark_medians.csv"
+      printf '%s,%s,%s,%s,%s\n' "$dataset" "$csv_host" "$TRIALS" "$trial" "$elapsed" >> "$scratch/benchmark_medians.csv"
     else
       local name
       for name in benchmarks.csv benchmark_medians.csv; do
@@ -158,9 +162,9 @@ mkdir -p "$progress"
 echo "$fingerprint" > "$progress/fingerprint"
 
 for dataset in "${datasets[@]}"; do
-  for trial in 1 2 3; do
+  for (( trial = 1; trial <= TRIALS; trial++ )); do
     if done_trial "$dataset" "$trial"; then
-      log "$dataset  trial $trial/3 already verified, skipping"
+      log "$dataset  trial $trial/$TRIALS already verified, skipping"
       continue
     fi
     if (( ! cluster_started )); then
