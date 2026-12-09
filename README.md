@@ -162,7 +162,7 @@ A matching run gives an empty diff. The redirected trajectory is saved as CSV. O
 
 ### 4. Run the sequential benchmark suite
 
-Both benchmark suites use the same five prepared adjacency lists. When copying the project to another machine, include `sequential/results/` and these files at their repository-relative paths:
+The sequential, Hadoop, and MPI benchmark suites use the same five prepared adjacency lists. When copying the project to another machine, include `sequential/results/` and these files at their repository-relative paths:
 
 ```text
 data/synthetic/graph/graph.adj
@@ -180,13 +180,13 @@ bash ./sequential/sequential_run.cpp
 
 The command compiles the simulator once on the current host with `g++ -std=c++17 -O2 -ffp-contract=off`. Set `CXX` to select another compiler. The Bash suite checks the SHA-256 hashes with `sha256sum` or `shasum`, then runs graph, 5K, 500K, 5M, and Pokec in that order. Each trial starts a fresh process, loads its adjacency list, and uses the six parameters in the read-only manifest, including seed `12345`. The terminal shows the hostname, each trial’s start, end and elapsed time, and each graph’s median.
 
-After all 15 trials match the verified daily trajectories, the suite publishes both timing CSVs in `sequential/results/`. Each successful run replaces the previous measurements in that checkout.
+The sequential suite runs **one timing trial per dataset**. It compares each full trajectory byte for byte with its reference CSV. Once all five match, it replaces the two timing summaries in `sequential/results/`.
 
 | File | Contents |
 | --- | --- |
-| `graph.csv`, `5000.csv`, `500000.csv`, `5000000.csv`, `pokec.csv` | One verified daily S/I/R trajectory per dataset. All three trials produce identical counts. |
-| `benchmarks.csv` | All 15 timing records with dataset, trial number and hostname. Each row records `adj` in `input_format` and the selected file in `input_path`, along with the one-node, one-process, one-thread configuration, graph size, model parameters, UTC start and end times, and final counts. |
-| `benchmark_medians.csv` | One row per dataset. `median_total_ms` is the middle of its three measured total times and `median_trial` identifies the corresponding row in `benchmarks.csv`. |
+| `graph.csv`, `5000.csv`, `500000.csv`, `5000000.csv`, `pokec.csv` | Reference daily S/I/R counts for each dataset. |
+| `benchmarks.csv` | Five timing records, one per dataset, with trial number and hostname. Each row records `adj` in `input_format` and the selected file in `input_path`, along with the one-node, one-process, one-thread configuration, graph size, model parameters, UTC start and end times, and final counts. |
+| `benchmark_medians.csv` | One row per dataset. With one trial, `trials` and `median_trial` are both 1, and `median_total_ms` equals that trial’s `total_ms`. |
 | `manifest.json` | Read-only reference for model parameters, graph sizes, and SHA-256 checksums. |
 
 To collect timings for a single graph, add `--benchmark-csv build/single-graph.csv` to a `graph` command. Each run appends one row. In both modes the final day and S/I/R counts match the last trajectory row. `completed_updates` excludes initialization on day −1. The stop reason is `extinction` when the final infectious count is zero and `max_iterations` otherwise.
@@ -199,7 +199,7 @@ The UTC timestamps mark the start and end of the measured run. A monotonic clock
 | `simulation_ms` | Vertex initialization through the final trajectory flush |
 | `total_ms` | Both phases combined, also printed as `[METRIC] Elapsed time` on stderr |
 
-Compilation, checksum verification, and benchmark-file writes happen outside the timed interval. To calculate speedup, divide the sequential median by the parallel median for the same graph, parameters, and timing interval.
+Compilation, checksum verification, and benchmark-file writes happen outside the timed interval. To calculate speedup, divide sequential elapsed time by parallel elapsed time for the same graph, parameters, and timing interval.
 
 ## Hadoop Streaming
 
@@ -229,20 +229,22 @@ The launcher uses `hadoop jar` and `hdfs dfs`. Set `HADOOP_HOME` or `HADOOP_STRE
 
 ### Hadoop benchmark
 
-`benchmark.sh` runs the five datasets three times each and saves every trial and the median elapsed time, like the sequential benchmark. It matches the MASS configuration of 4 processes with 2 threads as 4 compute nodes with 8 reducers (two tasks per node), and limits the tasks running at once to 8. YARN decides where they run, so two per node depends on the cluster's resource settings.
+The default suite runs **one timing trial per dataset** in the order `graph`, `5000`, `500000`, `5000000`, and `pokec`. With four workers, initialization is map-only and each daily job requests eight reducers. YARN determines task placement.
 
-**Disposable course cluster only:** it reformats HDFS once, runs all trials, then stops the cluster. `WORKERS` is a worker list in `$HADOOP_HOME/etc/hadoop/` naming the four nodes. The full suite takes many hours, so run it with `nohup`:
+**Use a disposable course cluster.** When trials need to run, the benchmark reformats HDFS before the first trial and stops the cluster on exit. Run it in an interactive terminal so you can answer the format prompt. For a long run over SSH, use a tmux session. The example uses the worker list at `$HADOOP_HOME/etc/hadoop/workers`.
 
 ```sh
 cd parallelized/hadoop
-nohup bash ./benchmark.sh WORKERS > benchmark.log 2>&1 &
+bash ./benchmark.sh workers
 ```
 
-Each trial must reproduce the sequential baseline byte for byte. If a run stops, repeat the command: verified trials are kept and skipped unless the code, parameters, worker list or host changed. Results go to `parallelized/hadoop/results/` (`benchmarks.csv`, `benchmark_medians.csv` and per-trial `logs/`) and update as each dataset finishes. Name datasets after `WORKERS` to run only those. A worker list with another node count writes to `results/nodes-N/`, with two reducers per node, for scaling comparisons.
+Each trial must reproduce the sequential baseline byte for byte. If a run stops, repeat the command: verified trials are kept and skipped unless the code, parameters, worker list or host changed. Results go to `parallelized/hadoop/results/` (`benchmarks.csv`, `benchmark_medians.csv` and per-trial `logs/`) and update as each dataset finishes. Pass dataset names after the worker filename to run a subset. A worker list with another node count writes to `results/nodes-N/`, with two reducers per node, for scaling comparisons.
 
 The benchmark and the named single-dataset commands load the prepared adjacency list for `graph`, `5000`, `500000`, `5000000`, or `pokec`. For other files use `--adj FILE`, `--weighted FILE`, or `--profiles FILE --relationships FILE` with the single-dataset commands. All three single-dataset scripts accept the six graph model options. Without `--output`, the trajectory goes to stdout and metrics and diagnostics go to stderr.
 
-The scripts report the trajectory and times the same way the sequential runner does: labeled lines in a terminal, CSV when redirected or written with `--output`, and `--format labeled|csv` to choose. Standard error carries `[METRIC] Start time`, `End time` and `Elapsed time`, followed by the Hadoop phases: preparation, staging, initialization job, daily jobs and average daily job time. `--benchmark-csv FILE` appends a row with the sequential runner's columns (`load_ms` is preparation plus staging, `processes` is the reducer count). On a cluster it also needs `--nodes N`; `all.sh` takes the count from the worker list.
+The scripts report the trajectory and times the same way the sequential runner does: labeled lines in a terminal, CSV when redirected or written with `--output`, and `--format labeled|csv` to choose. Standard error carries `[METRIC] Start time`, `End time` and `Elapsed time`, followed by the Hadoop phases: preparation, staging, initialization job, daily jobs and average daily job time. `--benchmark-csv FILE` appends a row with the sequential runner's columns. On a cluster it also needs `--nodes N`. The `load_ms` field includes preparation and staging. For the four-node benchmark, `compute_nodes=4` and `processes=4` record the configured node count, and `threads=2` records the configured reducers per node.
+
+The committed sequential summary covers all five datasets. The Hadoop summary contains one verified timing each for `graph`, `5000`, `500000`, and `pokec`. The 5M Hadoop run exceeded the 10 GiB HDFS quota on day 0, so it has no elapsed-time result. For the four completed runs, `median_total_ms` is the single measured time. [Sequential timings](sequential/results/benchmark_medians.csv) · [Hadoop timings](parallelized/hadoop/results/benchmark_medians.csv)
 
 ## MPI
 
@@ -251,14 +253,14 @@ The scripts report the trajectory and times the same way the sequential runner d
 ```sh
 cd parallelized/mpi
 make
-./prepare.sh                 # once: data/synthetic/<nodes>/<nodes>.adj, checked against the manifest
+# Quickstart supplies the .adj files. Optionally run ./prepare.sh to rebuild missing synthetic lists.
 CSSmpdboot -n 4 -v           # lab machines: start the MPI ring
 ./test.sh                    # graph and 5000 with 1, 2 and 4 ranks, compared with sequential/results
 ./run.sh 8 500000 > ../../build/mpi-500000.csv
-NPS=8 TRIALS=3 ./benchmark.sh   # five datasets, 8 ranks, three verified trials each
+NPS=8 TRIALS=1 ./benchmark.sh   # five datasets, 8 ranks, one verified trial each
 ```
 
-The named datasets read the same five prepared adjacency lists as the sequential and Hadoop benchmarks. `benchmark.sh` saves `trials.csv` (total, load, simulation, compute and communication time for each trial), `benchmark_medians.csv` (the median trial for each dataset and rank count) and `benchmark.log` in `parallelized/mpi/results/`.
+By default MPI runs three trials at each of 1, 2, 4, and 8 ranks. The example selects one trial at eight ranks for comparison with the other suites. The named datasets read the same five prepared adjacency lists as the sequential and Hadoop benchmarks. `benchmark.sh` saves `trials.csv` (total, load, simulation, compute and communication time for each trial), `benchmark_medians.csv` (the median trial for each dataset and rank count) and `benchmark.log` in `parallelized/mpi/results/`.
 
 ## Datasets and Graph Generator
 
@@ -286,7 +288,7 @@ The generator uses a fixed seed, but a regenerated graph is not guaranteed to ma
 
 ## Verified sequential baselines
 
-Each dataset produced byte-identical CSVs in three sequential runs using the graph option defaults, including seed `12345`. An independent implementation reproduced every daily count, and the baselines regenerated after the day labels moved to −1/0 match those counts row for row. The prepared and raw Pokec inputs also produced identical trajectories. The manifest records the compiler, parameters, and SHA-256 hashes of the inputs, source files, and baseline CSVs. [Verification manifest](sequential/results/manifest.json)
+During the original correctness checks, each dataset produced byte-identical CSVs in three sequential runs using the graph option defaults, including seed `12345`. An independent implementation reproduced every daily count, and the baselines regenerated after the day labels moved to −1/0 match those counts row for row. The prepared and raw Pokec inputs also produced identical trajectories. The manifest records the compiler, parameters, and SHA-256 hashes of the inputs, source files, and baseline CSVs. [Verification manifest](sequential/results/manifest.json)
 
 | Dataset and daily CSV | Vertices | Final day | Final susceptible | Final removed |
 | --- | ---: | ---: | ---: | ---: |
@@ -317,6 +319,8 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 - [x] Three-run verification against an independent reference for four synthetic graphs and Pokec
 - [x] MPI implementation, verified on the lab machines: graph and 5K with 1, 2 and 4 ranks, all five baselines with 8 ranks on 4 machines
 - [x] Hadoop Streaming workers and iterative driver, with local baseline verification
+- [x] Verify Hadoop Streaming on four nodes with eight daily reducers for graph, 5K, 500K, and Pokec
+- [ ] Complete the 5M Hadoop benchmark
 - [ ] Verify Hadoop Streaming on HDFS with one and two reducers
 - [ ] Pregel+ implementation
 - [x] MASS C++ implementation
