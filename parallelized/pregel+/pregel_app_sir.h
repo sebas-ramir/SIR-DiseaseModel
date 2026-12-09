@@ -10,7 +10,7 @@ using namespace std;
 //previous_vertex_on_shorest_path=-1 for source vertex
 
 GraphParameters P;                // set in pregel_sir() before worker.run()
-SeededDraw* DRAW;                 
+SeededDraw* DRAW = nullptr;                 
 InfectionTable TABLE;             // one table per worker is okay because it's deterministic 
 
 struct SIREdge_pregel
@@ -184,3 +184,24 @@ class SIRCombiner_pregel:public Combiner<int>
 			old+=new_msg;
 		}
 };
+
+void pregel_sir(string in_path, string out_path, bool use_combiner, const GraphParameters& params){
+    // set global params
+    P = params;                       
+	validateGraphParameters(P);
+	SeededDraw draw(P.seed);
+	DRAW = &draw;
+
+	WorkerParams param;
+	param.input_path=in_path;
+	param.output_path=out_path;
+	param.force_write=true;
+	param.native_dispatcher=false;
+
+	SIRWorker_pregel worker;
+	SIRCombiner_pregel combiner;
+	if(use_combiner) worker.setCombiner(&combiner);
+	SIRAgg_pregel agg;
+	worker.setAggregator(&agg);
+	worker.run(param);
+}
