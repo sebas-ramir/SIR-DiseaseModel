@@ -25,10 +25,10 @@ parse_options() {
     dataset="$1"
     shift
     case "$dataset" in
-      graph) WEIGHTED="$HERE/../../data/synthetic/graph.txt" ;;
+      graph) WEIGHTED="$HERE/../../data/synthetic/graph/graph.txt" ;;
       5000|500000|5000000)
-        PROFILES="$HERE/../../data/synthetic/${dataset}_profiles.txt"
-        RELATIONSHIPS="$HERE/../../data/synthetic/${dataset}_relationships.txt" ;;
+        PROFILES="$HERE/../../data/synthetic/${dataset}/${dataset}_profiles.txt"
+        RELATIONSHIPS="$HERE/../../data/synthetic/${dataset}/${dataset}_relationships.txt" ;;
       pokec) ADJ="$HERE/../../data/pokec/pokec.adj" ;;
       *) die "unknown dataset '$dataset'" ;;
     esac

@@ -3,17 +3,22 @@
 // </copyright>
 // <summary>
 //     Entry point of the graph generator. Asks for a node count and writes a
-//     Pokec-style relationships file and profiles file into data/synthetic/.
+//     Pokec-style relationships, profiles, and prepared adjacency into data/synthetic/<nodes>/.
 // </summary>
 
 #include "GraphMap.h"
+#include "../../sequential/graph_input.cpp"
 
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <numeric>
+#include <random>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -28,8 +33,8 @@ constexpr int64_t PROGRESS_MIN_NODES = 1000000;
 /// <summary>Prints the command-line usage text.</summary>
 void printUsage( ) {
     std::cout << "usage: GraphGen [#nodes [outputDir]]\n"
-              << "  writes <#nodes>_relationships.txt and <#nodes>_profiles.txt\n"
-              << "  into outputDir (default: the project's data/synthetic/)" << std::endl;
+              << "  writes <#nodes>_relationships.txt, <#nodes>_profiles.txt, and <#nodes>.adj\n"
+              << "  into outputDir (default: the project's data/synthetic/<#nodes>/)" << std::endl;
 }
 
 /// <summary>Parses a node count, tolerating thousands separators such as "50,000,000" or "5_000".</summary>
@@ -44,6 +49,8 @@ int64_t parseNodeCount( const std::string& text ) {
     const long long value = std::stoll( digits, &used );
     if ( used != digits.size( ) || value < 2 )
         throw std::invalid_argument( "node count must be an integer >= 2" );
+    if ( value > std::numeric_limits<uint32_t>::max( ) )
+        throw std::invalid_argument( "node count exceeds the prepared graph reader's 32-bit vertex limit" );
     return value;
 }
 
@@ -92,6 +99,26 @@ void openOrThrow( std::ofstream& stream, const fs::path& path ) {
         throw std::ios_base::failure( "cannot open " + path.string( ) );
 }
 
+// Build beside the destinations so incomplete files are never published.
+struct OutputStaging {
+    fs::path dir;
+
+    explicit OutputStaging( const fs::path& outputDir ) {
+        std::random_device entropy;
+        for ( int attempt = 0; attempt < 100; ++attempt ) {
+            dir = outputDir / ( ".graphgen-" + std::to_string( entropy( ) ) );
+            if ( fs::create_directory( dir ) )
+                return;
+        }
+        throw std::runtime_error( "cannot create temporary output directory in " + outputDir.string( ) );
+    }
+
+    ~OutputStaging( ) {
+        std::error_code ignored;
+        fs::remove_all( dir, ignored );
+    }
+};
+
 /// <summary>Prints "N% done" to standard error every 5% for large graphs.</summary>
 /// <param name="nodeId">The node that was just written.</param>
 /// <param name="nNodes">The total number of nodes in the graph.</param>
@@ -100,28 +127,39 @@ void reportProgress( int64_t nodeId, int64_t nNodes ) {
         return;
     int64_t step = nNodes / 20;
     if ( step > 0 && nodeId % step == 0 )
-        std::cerr << "  " << ( nodeId * 100 / nNodes ) << "% done\n";
+        std::cerr << "  " << ( nodeId * 100 / nNodes ) << "% of nodes generated\n";
 }
 
-/// <summary>Generates every node and writes its edges and profile.</summary>
+/// <summary>Writes directed relationships, profiles, and sorted undirected adjacency rows.</summary>
 /// <param name="nNodes">The number of nodes to generate.</param>
 /// <param name="relationships">The open relationships file.</param>
 /// <param name="profiles">The open profiles file.</param>
+/// <param name="adjacency">The open prepared adjacency file.</param>
 /// <returns>The number of edges written.</returns>
-int64_t generateGraph( int64_t nNodes, std::ofstream& relationships, std::ofstream& profiles ) {
+int64_t generateGraph( int64_t nNodes, std::ofstream& relationships, std::ofstream& profiles,
+                       std::ofstream& adjacency ) {
     GraphMap graph( nNodes, SEED );
+    UndirectedGraphBuilder contacts;
     std::vector<int64_t> neighbors;
     int64_t nEdges = 0;
 
     for ( int64_t id = 1; id <= nNodes; id++ ) {
         graph.nextNeighbors( id, neighbors );
-        for ( int64_t target : neighbors )
+        for ( int64_t target : neighbors ) {
             relationships << id << '\t' << target << '\n';
+            contacts.addContact( id, target );
+        }
         profiles << graph.profile( id ) << '\n';
 
         nEdges += static_cast<int64_t>( neighbors.size( ) );
         reportProgress( id, nNodes );
     }
+    // Include all profile IDs, even vertices with no incident relationships.
+    if ( nNodes >= PROGRESS_MIN_NODES )
+        std::cerr << "Preparing adjacency lists...\n";
+    std::vector<uint64_t> ids( static_cast<size_t>( nNodes ) );
+    std::iota( ids.begin( ), ids.end( ), uint64_t{1} );
+    Write_Prepared_Adjacency( contacts.build( std::move( ids ) ), adjacency );
     return nEdges;
 }
 }
@@ -138,25 +176,32 @@ int main( int argc, char* argv[] ) {
 
     try {
         int64_t nNodes = parseNodeCount( argc >= 2 ? std::string( argv[1] ) : promptForNodeCount( ) );
-        fs::path outputDir = ( argc >= 3 ) ? fs::path( argv[2] ) : findDefaultOutputDir( );
+        fs::path outputDir = ( argc >= 3 ) ? fs::path( argv[2] ) : findDefaultOutputDir( ) / std::to_string( nNodes );
         fs::create_directories( outputDir );
 
         fs::path relationshipsPath = outputPath( outputDir, nNodes, "relationships" );
         fs::path profilesPath      = outputPath( outputDir, nNodes, "profiles" );
-        std::ofstream relationships, profiles;
-        openOrThrow( relationships, relationshipsPath );
-        openOrThrow( profiles, profilesPath );
+        fs::path adjacencyPath     = outputDir / ( std::to_string( nNodes ) + ".adj" );
+        OutputStaging staging( outputDir );
+        std::ofstream relationships, profiles, adjacency;
+        openOrThrow( relationships, staging.dir / relationshipsPath.filename( ) );
+        openOrThrow( profiles, staging.dir / profilesPath.filename( ) );
+        openOrThrow( adjacency, staging.dir / adjacencyPath.filename( ) );
 
-        int64_t nEdges = generateGraph( nNodes, relationships, profiles );
+        int64_t nEdges = generateGraph( nNodes, relationships, profiles, adjacency );
 
         relationships.close( );
         profiles.close( );
-        if ( !relationships || !profiles )
+        adjacency.close( );
+        if ( !relationships || !profiles || !adjacency )
             throw std::ios_base::failure( "error while writing output (disk full?)" );
 
+        for ( const auto& path : { relationshipsPath, profilesPath, adjacencyPath } )
+            fs::rename( staging.dir / path.filename( ), path );
         std::cout << "nodes = " << nNodes << ", edges = " << nEdges << "\n"
                   << "file: " << relationshipsPath.string( ) << " was created\n"
-                  << "file: " << profilesPath.string( ) << " was created" << std::endl;
+                  << "file: " << profilesPath.string( ) << " was created\n"
+                  << "file: " << adjacencyPath.string( ) << " was created" << std::endl;
     } catch ( const std::exception& e ) {
         std::cerr << "error: " << e.what( ) << std::endl;
         return 1;

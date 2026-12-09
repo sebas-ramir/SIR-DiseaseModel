@@ -7,8 +7,8 @@
 /data/pokec/*.gz
 
 # Output of the graph generator
-/data/synthetic/*_relationships.txt
-/data/synthetic/*_profiles.txt
+/data/synthetic/**/*_relationships.txt
+/data/synthetic/**/*_profiles.txt
 
 # Prepared adjacency lists
 /data/**/*.adj
