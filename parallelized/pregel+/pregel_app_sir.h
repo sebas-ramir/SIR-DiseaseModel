@@ -13,6 +13,7 @@ GraphParameters P;                // set in pregel_sir() before worker.run()
 SeededDraw* DRAW = nullptr;                 
 InfectionTable TABLE;             // one table per worker is okay because it's deterministic 
 
+// Edge class- only use for weighted graphs 
 struct SIREdge_pregel
 {
 	double len;
@@ -80,7 +81,9 @@ class SIRVertex : public Vertex<VertexID, SIRValue_pregel, SIRMsg_pregel> {
 public:
     void broadcast() {
         for (size_t i = 0; i < value().edges.size(); i++) {
-            send_message(value().edges[i], 1); // if infected, broadcast 1 to all neighbors 
+            SIRMsg_pregel msg;
+            msg.i = 1; 
+            send_message(value().edges[i], msg); // if infected, broadcast 1 to all neighbors 
         }
     }
 
@@ -125,27 +128,74 @@ public:
 
 //====================================
 
+struct SIRPartial { 
+    long long I;
+    long long newRec; 
+}; // sent from each worker each superstep
+
+struct SIRTotals { 
+    long long S;
+    long long I;
+    long long R; 
+}; // computed on the master, sent to all workers
+
+ibinstream& operator<<(ibinstream& m, const SIRPartial& p) {
+    m<<p.I;
+    m<<p.newRec; 
+    return m; 
+}
+
+obinstream& operator>>(obinstream& m, SIRPartial& p) {
+    m>>p.I;
+    m>>p.newRec; 
+    return m; 
+}
+
+ibinstream& operator<<(ibinstream& m, const SIRTotals& t) { 
+    m<<t.S;
+    m<<t.I;
+    m<<t.R;
+    return m; 
+}
+
+obinstream& operator>>(obinstream& m, SIRTotals& t) { 
+    m>>t.S;
+    m>>t.I;
+    m>>t.R; 
+    return m; 
+}
+
 class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, long long, long long>
 {
 	private:
-		long long total_infected;
+		SIRPartial part;                    
+        SIRTotals  totals = {0, 0, 0};      
 	public:
 		virtual void init(){
-			total_infected = 0;
+			part.I = 0;
+            part.newRec = 0;  
 		}
 
 		virtual void stepPartial(SIRVertex_pregel* v)
 		{
-			if(v->value().status == 'I') total_infected++;
+			if(v->value().status == 'I') part.I++;
+            if (v->value().recStep == step_num()) newRec++;   // recovered this superstep   
 		}
 
-		virtual void stepFinal(long long* part)
+		virtual void stepFinal(SIRPartial* p)
 		{
-			total_infected+=*part;
+			part.I += p->I;
+            part.newRec += p->newRec;
 		}
 
-		virtual double* finishPartial(){ return &total_infected; }
-		virtual double* finishFinal(){ return &total_infected; }
+		virtual double* finishPartial(){ return &part; }
+		virtual double* finishFinal(){ 
+            totals.I  = part.I; // part.I always counts total infected, so can use this directly 
+            totals.R += part.newRec; // increment total infected. state cannot change from R, so never decreases. 
+            totals.S  = get_vnum() - totals.I - totals.R; // S is all other vertices 
+            cout << "day " << step_num() - 2 << "," << totals.S << ","
+                 << totals.I << "," << totals.R << endl;
+            return &totals; }
 };
 
 class SIRWorker_pregel:public Worker<SIRVertex_pregel, SIRAgg_pregel>
