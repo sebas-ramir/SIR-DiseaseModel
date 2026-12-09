@@ -124,21 +124,21 @@ public:
 
 //====================================
 
-class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, double, double>
+class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, long long, long long>
 {
 	private:
-		long total_infected;
+		long long total_infected;
 	public:
 		virtual void init(){
 			total_infected = 0;
 		}
 
-		virtual void stepPartial(PRVertex_pregel* v)
+		virtual void stepPartial(SIRVertex_pregel* v)
 		{
 			if(v->value().status == 'I') total_infected++;
 		}
 
-		virtual void stepFinal(double* part)
+		virtual void stepFinal(long long* part)
 		{
 			total_infected+=*part;
 		}
