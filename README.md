@@ -23,6 +23,7 @@ CSS534 Team 5 uses a C++17 **SIR (Susceptible-Infectious-Removed) epidemic simul
   - [3. Run a single graph](#3-run-a-single-graph)
   - [4. Run the sequential benchmark suite](#4-run-the-sequential-benchmark-suite)
 - [Hadoop Streaming](#hadoop-streaming)
+- [MPI](#mpi)
 - [Datasets and Graph Generator](#datasets-and-graph-generator)
 - [Verified sequential baselines](#verified-sequential-baselines)
 - [Repository Layout](#repository-layout)
@@ -243,6 +244,22 @@ The benchmark and the named single-dataset commands load the prepared adjacency 
 
 The scripts report the trajectory and times the same way the sequential runner does: labeled lines in a terminal, CSV when redirected or written with `--output`, and `--format labeled|csv` to choose. Standard error carries `[METRIC] Start time`, `End time` and `Elapsed time`, followed by the Hadoop phases: preparation, staging, initialization job, daily jobs and average daily job time. `--benchmark-csv FILE` appends a row with the sequential runner's columns (`load_ms` is preparation plus staging, `processes` is the reducer count). On a cluster it also needs `--nodes N`; `all.sh` takes the count from the worker list.
 
+## MPI
+
+`parallelized/mpi/sir_mpi` runs the graph model with MPI, and its output is the same as the sequential results for any number of ranks. Every rank reads the whole prepared graph but only updates its own block of vertices, and keeps 1 byte of state for every vertex. Each day the ranks update their own vertices, send the ones that changed to everyone with `MPI_Allgather` and `MPI_Allgatherv`, and add up the counts with `MPI_Allreduce`. More details are in [parallelized/mpi/README.md](parallelized/mpi/README.md).
+
+```sh
+cd parallelized/mpi
+make
+./prepare.sh                 # once: data/synthetic/<nodes>/<nodes>.adj, checked against the manifest
+CSSmpdboot -n 4 -v           # lab machines: start the MPI ring
+./test.sh                    # graph and 5000 with 1, 2 and 4 ranks, compared with sequential/results
+./run.sh 8 500000 > ../../build/mpi-500000.csv
+NPS=8 TRIALS=3 ./benchmark.sh   # five datasets, 8 ranks, three verified trials each
+```
+
+The named datasets read the same five prepared adjacency lists as the sequential and Hadoop benchmarks. `benchmark.sh` saves `trials.csv` (total, load, simulation, compute and communication time for each trial), `benchmark_medians.csv` (the median trial for each dataset and rank count) and `benchmark.log` in `parallelized/mpi/results/`.
+
 ## Datasets and Graph Generator
 
 The large datasets live in two public GitHub releases, [`pokec-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/pokec-data) and [`synthetic-data`](https://github.com/sebas-ramir/SIR-DiseaseModel/releases/tag/synthetic-data), because GitHub rejects files over 100 MB. `quickstart.sh` fetches them, and the extracted files are ignored by git.
@@ -298,7 +315,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 - [x] Pokec-style synthetic graph generator
 - [x] Sequential graph-based SIR implementation
 - [x] Three-run verification against an independent reference for four synthetic graphs and Pokec
-- [ ] MPI implementation
+- [x] MPI implementation, verified on the lab machines: graph and 5K with 1, 2 and 4 ranks, all five baselines with 8 ranks on 4 machines
 - [x] Hadoop Streaming workers and iterative driver, with local baseline verification
 - [ ] Verify Hadoop Streaming on HDFS with one and two reducers
 - [ ] Pregel+ implementation
@@ -315,7 +332,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 
 ## Tech Used
 ![C++](https://img.shields.io/badge/c++-%2300599C.svg?style=for-the-badge&logo=c%2B%2B&logoColor=white)
-![MPI](https://img.shields.io/badge/MPI-planned-lightgrey?style=for-the-badge)
+![MPI](https://img.shields.io/badge/MPI-implemented-blue?style=for-the-badge)
 ![Hadoop](https://img.shields.io/badge/Hadoop-Streaming-yellow?style=for-the-badge&logo=apachehadoop&logoColor=white)
 ![Pregel+](https://img.shields.io/badge/Pregel%2B-planned-lightgrey?style=for-the-badge)
 ![MASS C++](https://img.shields.io/badge/MASS%20C%2B%2B-implemented-blue?style=for-the-badge)
