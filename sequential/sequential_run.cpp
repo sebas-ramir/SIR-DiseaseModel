@@ -1,8 +1,22 @@
+#if 0
+# Bash runs this block when the source is invoked directly. C++ skips it.
+set -eu
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+mkdir -p "$repo/build"
+scratch=$(mktemp -d "$repo/build/.sequential-run.XXXXXXXX")
+trap 'rm -f "$scratch/sequential_run"; rmdir "$scratch"' EXIT
+"${CXX:-g++}" -std=c++17 -O2 -ffp-contract=off "$repo/sequential/sequential_run.cpp" -o "$scratch/sequential_run"
+if [ "$#" -eq 0 ]; then cd "$repo"; fi
+"$scratch/sequential_run" "$@"
+exit "$?"
+#endif
+
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -14,6 +28,7 @@
 #include <system_error>
 #include <vector>
 
+#include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -34,10 +49,11 @@ public:
 /// Prints the usage text to standard error.
 static void printUsage() {
     cerr << "usage:\n"
+            "  ./sequential/sequential_run.cpp   (benchmark all five graphs, three trials each)\n"
             "  sequential_run graph [--adj F | --weighted F | --profiles F --relationships F]\n"
             "                       [--beta=v] [--K=v] [--gamma=v] [--prev=v] [--seed=v] [--maxIter=v]\n"
             "                       [--format labeled|csv] [--benchmark-csv FILE]\n"
-            "Default input is data/pokec/pokec.adj. Output is labeled in a terminal and CSV when redirected.\n";
+            "The graph subcommand defaults to data/pokec/pokec.adj. Output is labeled in a terminal and CSV when redirected.\n";
 }
 
 /// The "--name value" or "--name=value" options of one command line.
@@ -334,7 +350,16 @@ int main(int argc, char** argv) {
     const vector<string> args(argv, argv + argc);
     try {
         if (args.size() < 2) {
-            throw UsageError("expected the 'graph' command");
+            filesystem::create_directories("build");
+            // Bash inherits the lock across exec. The OS releases it when the suite exits.
+            const int lock = open("build/.sequential-benchmark.lock", O_CREAT | O_RDWR, 0666);
+            if (lock < 0) throw system_error(errno, generic_category(), "Cannot open suite lock");
+            if (flock(lock, LOCK_EX | LOCK_NB) < 0) {
+                if (errno == EWOULDBLOCK) throw runtime_error("Another sequential benchmark is running in this checkout.");
+                throw system_error(errno, generic_category(), "Cannot lock the benchmark suite");
+            }
+            execlp("bash", "bash", "sequential/benchmark.sh", argv[0], static_cast<char*>(nullptr));
+            throw system_error(errno, generic_category(), "Cannot launch the benchmark suite with Bash");
         }
         if (args[1] != "graph") {
             throw UsageError("unknown model '" + args[1] + "'");

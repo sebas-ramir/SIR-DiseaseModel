@@ -10,12 +10,12 @@ enum class VertexState : uint8_t { Susceptible, Infectious, Removed };
 inline constexpr int64_t initialGraphDay = -1;
 
 struct GraphParameters {
-    double beta = 0.05;
-    double K = 10.0;
-    double gamma = 0.10;
-    double prev = 0.01;
-    uint64_t seed = 12345;
-    int64_t maxIter = 1000;
+    double beta = 0.05;      // Baseline daily probability of transmission from one infectious neighbor.
+    double K = 10.0;         // Scales the response to current prevalence in beta / (1 + K * prevalence).
+    double gamma = 0.10;     // Daily probability that an infectious vertex recovers and enters the removed state.
+    double prev = 0.01;      // Probability that each vertex starts the simulation infectious.
+    uint64_t seed = 12345;   // Seed for reproducible random draws keyed by vertex ID and simulation day.
+    int64_t maxIter = 1000;  // Maximum daily updates. The simulation stops early when no infectious vertices remain.
 };
 
 inline bool isProbability(double value) {

@@ -111,3 +111,10 @@ Testing/
 # =============================================================================
 
 /.idea/
+
+# Hadoop Streaming workers built beside the course scripts
+/parallelized/hadoop/mapper
+/parallelized/hadoop/reducer
+/parallelized/hadoop/prepare_graph
+# Unfinished trials of the Hadoop benchmark
+/parallelized/hadoop/results/.progress-*/
