@@ -14,24 +14,48 @@ REDUCERS=1
 # The same columns sequential_run writes, so every implementation can share one file.
 BENCHMARK_HEADER="implementation,mode,compute_nodes,processes,threads,input_format,input_path,relationships_path,vertices,undirected_contacts,beta,K,gamma,prev,seed,maxIter,start_utc,end_utc,load_ms,simulation_ms,total_ms,completed_updates,final_day,final_S,final_I,final_R,stop_reason"
 
+MANIFEST="$HERE/../../sequential/results/manifest.json"
+
+# Reads a scalar from a named object in the line-oriented manifest.
+manifest_value() {
+  awk -v section="\"$1\":" -v key="\"$2\":" '
+    $1 == section && $2 == "{" { indent = index($0, $1); active = 1; next }
+    active && index($0, $1) <= indent { active = 0 }
+    active && $1 == key {
+      value = $2; sub(/,$/, "", value); gsub(/"/, "", value)
+      print value; found = 1; exit
+    }
+    END { if (!found) exit 1 }
+  ' "$MANIFEST" || die "missing $2 in manifest section $1"
+}
+
+verify_hash() {
+  local actual
+  actual=$(sha256sum "$1") || die "cannot checksum $1"
+  [[ ${actual%% *} == "$2" && -n $2 ]] || die "checksum mismatch for $1"
+}
+
+# Repository-relative input for every named run, including benchmark trials.
+dataset_adjacency() {
+  case "$1" in
+    graph|5000|500000|5000000) echo "data/synthetic/$1/$1.adj" ;;
+    pokec) echo data/pokec/pokec.adj ;;
+    *) die "unknown dataset '$1'" ;;
+  esac
+}
+
 # Reads the command line into the variables above. Accepts "--name value" and "--name=value".
 parse_options() {
   make -s -C "$HERE" all >&2
   local defaults
   defaults=$("$HERE/mapper" defaults)
   read -r BETA K GAMMA PREV SEED MAXITER <<< "$defaults"
-  local dataset=""
+  local dataset="" adj_path
   if (( $# )) && [[ "$1" != --* ]]; then
     dataset="$1"
     shift
-    case "$dataset" in
-      graph) WEIGHTED="$HERE/../../data/synthetic/graph/graph.txt" ;;
-      5000|500000|5000000)
-        PROFILES="$HERE/../../data/synthetic/${dataset}/${dataset}_profiles.txt"
-        RELATIONSHIPS="$HERE/../../data/synthetic/${dataset}/${dataset}_relationships.txt" ;;
-      pokec) ADJ="$HERE/../../data/pokec/pokec.adj" ;;
-      *) die "unknown dataset '$dataset'" ;;
-    esac
+    adj_path=$(dataset_adjacency "$dataset")
+    ADJ="$HERE/../../$adj_path"
   fi
   while (( $# > 0 )); do
     local name="$1" value=""
@@ -74,6 +98,9 @@ parse_options() {
       *) echo "error: unknown option $name" >&2; usage ;;
     esac
   done
+  if [[ -n "$dataset" ]]; then
+    verify_hash "$ADJ" "$(manifest_value "$dataset" "$adj_path")"
+  fi
 }
 
 # Normalize an unsigned decimal before using it in shell arithmetic or a worker command.

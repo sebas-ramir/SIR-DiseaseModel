@@ -32,13 +32,12 @@ verify_hash() {
     [[ ${actual%% *} == "$2" && -n $2 ]] || die "checksum mismatch for $1"
 }
 
-graph_input() {
-    case $1 in
-        graph) input=(--weighted data/synthetic/graph/graph.txt) ;;
-        pokec) input=(--adj data/pokec/pokec.adj) ;;
-        *) input=(--profiles "data/synthetic/${1}/${1}_profiles.txt"
-                  --relationships "data/synthetic/${1}/${1}_relationships.txt") ;;
-    esac
+dataset_adjacency() {
+    if [[ $1 == pokec ]]; then
+        echo data/pokec/pokec.adj
+    else
+        echo "data/synthetic/$1/$1.adj"
+    fi
 }
 
 if command -v sha256sum >/dev/null; then sha=(sha256sum); else sha=(shasum -a 256); fi
@@ -77,23 +76,21 @@ for key in beta K gamma prev seed maxIter; do
 done
 echo "Checking benchmark inputs and reference trajectories on $host" >&2
 for dataset in "${datasets[@]}"; do
-    graph_input "$dataset"
-    for ((i=1; i<${#input[@]}; i+=2)); do
-        verify_hash "${input[i]}" "$(manifest_value "$dataset" "${input[i]}")"
-    done
+    adj=$(dataset_adjacency "$dataset")
+    verify_hash "$adj" "$(manifest_value "$dataset" "$adj")"
     verify_hash "$results/$dataset.csv" "$(manifest_value "$dataset" trajectory_sha256)"
 done
 
 echo 'dataset,hostname,trials,median_trial,median_total_ms' > "$work/benchmark_medians.csv"
 for dataset in "${datasets[@]}"; do
-    graph_input "$dataset"
+    adj=$(dataset_adjacency "$dataset")
     vertices=$(manifest_value "$dataset" vertices)
     contacts=$(manifest_value "$dataset" undirected_contacts)
     times="$work/$dataset.times"
     for trial in 1 2 3; do
         echo "$dataset  trial $trial/3 on $host" >&2
         metrics="$work/$dataset-$trial.csv"
-        "$runner" graph "${input[@]}" "${params[@]}" --format csv --benchmark-csv "$metrics" > "$work/trajectory.csv"
+        "$runner" graph --adj "$adj" "${params[@]}" --format csv --benchmark-csv "$metrics" > "$work/trajectory.csv"
         cmp -s "$work/trajectory.csv" "$results/$dataset.csv" || die "$dataset trial $trial differs from its verified trajectory"
 
         # Suite paths are fixed and comma-free. Preserve the complete original CSV row.

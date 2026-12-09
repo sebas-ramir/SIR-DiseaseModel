@@ -17,41 +17,6 @@ HDFS="${HDFS:-hdfs}"
 TASKS_PER_NODE=2
 ALL_DATASETS=(graph 5000 500000 5000000 pokec)
 BASELINES=sequential/results
-MANIFEST=$BASELINES/manifest.json
-
-
-# ---------------------------------------------------------------------------
-# Datasets and parameters, from the sequential manifest
-# ---------------------------------------------------------------------------
-
-# Reads a scalar from a named object in the line-oriented manifest.
-manifest_value() {
-  awk -v section="\"$1\":" -v key="\"$2\":" '
-    $1 == section && $2 == "{" { indent = index($0, $1); active = 1; next }
-    active && index($0, $1) <= indent { active = 0 }
-    active && $1 == key {
-      value = $2; sub(/,$/, "", value); gsub(/"/, "", value)
-      print value; found = 1; exit
-    }
-    END { if (!found) exit 1 }
-  ' "$MANIFEST" || die "missing $2 in manifest section $1"
-}
-
-verify_hash() {
-  local actual
-  actual=$(sha256sum "$1") || die "cannot checksum $1"
-  [[ ${actual%% *} == "$2" && -n $2 ]] || die "checksum mismatch for $1 (run ./quickstart.sh)"
-}
-
-# Sets input to the options and relative paths the sequential benchmark uses.
-graph_input() {
-  case $1 in
-    graph) input=(--weighted data/synthetic/graph/graph.txt) ;;
-    pokec) input=(--adj data/pokec/pokec.adj) ;;
-    *) input=(--profiles "data/synthetic/${1}/${1}_profiles.txt"
-              --relationships "data/synthetic/${1}/${1}_relationships.txt") ;;
-  esac
-}
 
 
 # ---------------------------------------------------------------------------
@@ -65,10 +30,11 @@ complete() { done_trial "$1" 1 && done_trial "$1" 2 && done_trial "$1" 3; }
 # Runs one trial and keeps its timing row and log only if the trajectory matches the baseline.
 run_trial() {
   local dataset=$1 trial=$2 work="sir-bench-$$-$1-$2"
-  graph_input "$dataset"
+  local adj
+  adj=$(dataset_adjacency "$dataset")
   log "$dataset  trial $trial/3 on $nodes node(s), $reducers reducers"
   rm -f "$scratch"/*
-  if ! "$HERE/run.sh" "${input[@]}" "${params[@]}" --nodes "$nodes" --reducers "$reducers" --work "$work" \
+  if ! "$HERE/run.sh" --adj "$adj" "${params[@]}" --nodes "$nodes" --reducers "$reducers" --work "$work" \
        --format csv --output "$scratch/trajectory.csv" --benchmark-csv "$scratch/row.csv" 2> "$scratch/log"; then
     tail -n 40 "$scratch/log" >&2
     die "$dataset trial $trial failed"
@@ -162,10 +128,8 @@ for key in beta K gamma prev seed maxIter; do
 done
 log "Checking inputs and reference trajectories"
 for dataset in "${datasets[@]}"; do
-  graph_input "$dataset"
-  for ((i = 1; i < ${#input[@]}; i += 2)); do
-    verify_hash "${input[i]}" "$(manifest_value "$dataset" "${input[i]}")"
-  done
+  adj=$(dataset_adjacency "$dataset")
+  verify_hash "$adj" "$(manifest_value "$dataset" "$adj")"
   verify_hash "$BASELINES/$dataset.csv" "$(manifest_value "$dataset" trajectory_sha256)"
 done
 
