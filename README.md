@@ -138,14 +138,15 @@ The script checks the nine release files against the input hashes in the verific
 
 ```text
 data/pokec/       soc-pokec-profiles.txt  soc-pokec-relationships.txt  pokec.adj
-data/synthetic/   graph.txt  {5000,500000,5000000}_{profiles,relationships}.txt
+data/synthetic/graph/   graph.txt
+data/synthetic/<nodes>/ <nodes>_profiles.txt  <nodes>_relationships.txt  (5000, 500000, 5000000)
 build/            sequential_run
 ```
 
 ### 3. Run a single graph
 
 ```sh
-./build/sequential_run graph --weighted data/synthetic/graph.txt > build/graph.csv
+./build/sequential_run graph --weighted data/synthetic/graph/graph.txt > build/graph.csv
 diff -u sequential/results/graph.csv build/graph.csv
 ```
 
@@ -154,8 +155,8 @@ A matching run gives an empty diff. The redirected trajectory is saved as CSV. O
 ```sh
 ./build/sequential_run graph                                  # data/pokec/pokec.adj by default
 ./build/sequential_run graph --adj data/pokec/pokec.adj --prev=0 --maxIter=1
-./build/sequential_run graph --profiles data/synthetic/5000_profiles.txt \
-  --relationships data/synthetic/5000_relationships.txt
+./build/sequential_run graph --profiles data/synthetic/5000/5000_profiles.txt \
+  --relationships data/synthetic/5000/5000_relationships.txt
 ```
 
 ### 4. Run the sequential benchmark suite
@@ -241,12 +242,13 @@ The large datasets live in two public GitHub releases, [`pokec-data`](https://gi
 | `data/pokec/soc-pokec-relationships.txt` | Pokec directed edges, one `source<TAB>target` pair per line (1,632,803 users, 30,622,564 relationships) |
 | `data/pokec/soc-pokec-profiles.txt` | One tab-separated profile per user, with the user ID in column 1 |
 | `data/pokec/pokec.adj` | Prepared adjacency lists for Pokec, read with `--adj` |
-| `data/synthetic/{5000,500000,5000000}_relationships.txt` and `_profiles.txt` | Generated graphs in the same layout as Pokec |
-| `data/synthetic/graph.txt` | Small weighted graph in `source=neighbor,weight;...` form, read with `--weighted` |
+| `data/synthetic/<nodes>/<nodes>_relationships.txt` and `_profiles.txt` | Generated graphs in the same layout as Pokec |
+| `data/synthetic/<nodes>/<nodes>.adj` | Prepared adjacency written by GraphGen. Pass this file to the simulator with `--adj`. |
+| `data/synthetic/graph/graph.txt` | Small weighted graph in `source=neighbor,weight;...` form, read with `--weighted` |
 
 The readers treat each relationship as a mutual contact: they merge duplicates and reciprocal edges and skip self-loops, so Pokec's directed edges become one undirected contact each. Any implementation compared against the baselines must do the same. Original Pokec data is also available from [SNAP](https://snap.stanford.edu/data/soc-Pokec.html).
 
-To make a new synthetic graph, build and run the generator. It takes a node count (thousands separators are accepted) and an optional output directory, and writes `<nodes>_relationships.txt` and `<nodes>_profiles.txt` to `data/synthetic/` by default. A 5,000,000-node graph needs about 1.8 GB.
+To make a new synthetic graph, build and run the generator. It takes a node count from 2 to 4,294,967,295 (the prepared graph reader's limit) and an optional output directory. Thousands separators are accepted. It writes `<nodes>_relationships.txt`, `<nodes>_profiles.txt`, and `<nodes>.adj` to `data/synthetic/<nodes>/` by default. An explicit output directory is used as given. For the 5,000,000-node dataset, the three outputs together occupy about 3.4 GB. Preparing adjacency also uses temporary disk space to sort contacts.
 
 ```sh
 g++ -O2 -std=c++17 -o data/generator/GraphGen data/generator/*.cpp

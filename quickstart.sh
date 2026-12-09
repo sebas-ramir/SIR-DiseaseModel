@@ -26,15 +26,15 @@ DATASETS=(
   "pokec-data data/pokec/soc-pokec-profiles.txt"
   "pokec-data data/pokec/soc-pokec-relationships.txt"
   "pokec-data data/pokec/pokec.adj"
-  "synthetic-data data/synthetic/5000_profiles.txt"
-  "synthetic-data data/synthetic/5000_relationships.txt"
-  "synthetic-data data/synthetic/500000_profiles.txt"
-  "synthetic-data data/synthetic/500000_relationships.txt"
-  "synthetic-data data/synthetic/5000000_profiles.txt"
-  "synthetic-data data/synthetic/5000000_relationships.txt"
+  "synthetic-data data/synthetic/5000/5000_profiles.txt"
+  "synthetic-data data/synthetic/5000/5000_relationships.txt"
+  "synthetic-data data/synthetic/500000/500000_profiles.txt"
+  "synthetic-data data/synthetic/500000/500000_relationships.txt"
+  "synthetic-data data/synthetic/5000000/5000000_profiles.txt"
+  "synthetic-data data/synthetic/5000000/5000000_relationships.txt"
 )
 # Already tracked in git; only verified here.
-TRACKED_INPUTS=("data/synthetic/graph.txt")
+TRACKED_INPUTS=("data/synthetic/graph/graph.txt")
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -133,7 +133,7 @@ mkdir -p build
 echo "== Checking the runner against the saved baseline"
 BASELINE="sequential/results/graph.csv"
 if [[ -f "$BASELINE" ]]; then
-  if ./build/sequential_run graph --weighted data/synthetic/graph.txt --format csv 2>/dev/null | diff -q - "$BASELINE" >/dev/null; then
+  if ./build/sequential_run graph --weighted data/synthetic/graph/graph.txt --format csv 2>/dev/null | diff -q - "$BASELINE" >/dev/null; then
     echo "  PASS     graph output matches $BASELINE"
   else
     die "FAIL: graph output differs from $BASELINE"
@@ -146,7 +146,8 @@ cat <<'EOF'
 
 Done. Data layout:
   data/pokec/       soc-pokec-profiles.txt  soc-pokec-relationships.txt  pokec.adj
-  data/synthetic/   graph.txt  {5000,500000,5000000}_{profiles,relationships}.txt
+  data/synthetic/graph/   graph.txt
+  data/synthetic/<nodes>/ <nodes>_profiles.txt  <nodes>_relationships.txt  (5000, 500000, 5000000)
   build/            sequential_run
 
 Try:  ./build/sequential_run graph --adj data/pokec/pokec.adj --prev=0 --maxIter=1

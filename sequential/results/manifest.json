@@ -25,7 +25,7 @@
   "datasets": {
     "graph": {
       "inputs": {
-        "data/synthetic/graph.txt": "60da2496f29e233e8bc66611f335955a998bb4ed31ff958c1715e55734e82b85"
+        "data/synthetic/graph/graph.txt": "60da2496f29e233e8bc66611f335955a998bb4ed31ff958c1715e55734e82b85"
       },
       "vertices": 3000,
       "undirected_contacts": 1132501,
@@ -45,8 +45,8 @@
     },
     "5000": {
       "inputs": {
-        "data/synthetic/5000_profiles.txt": "2f6aebfc9121376627e429a85e228298849dff4ccf049ded1f508feed5b574c1",
-        "data/synthetic/5000_relationships.txt": "8c2acc151446f744be6f68942606dfcfcbbd3825408650e9b0a8d8fc32ced639"
+        "data/synthetic/5000/5000_profiles.txt": "2f6aebfc9121376627e429a85e228298849dff4ccf049ded1f508feed5b574c1",
+        "data/synthetic/5000/5000_relationships.txt": "8c2acc151446f744be6f68942606dfcfcbbd3825408650e9b0a8d8fc32ced639"
       },
       "vertices": 5000,
       "undirected_contacts": 93060,
@@ -66,8 +66,8 @@
     },
     "500000": {
       "inputs": {
-        "data/synthetic/500000_profiles.txt": "7cdf0f14169e978601fd1b93a16d12195c22a0da1181ed325c3fbc7794d1ae84",
-        "data/synthetic/500000_relationships.txt": "71e26a2db2a886c577e82371508903fce5821a688da15d0fbd48a549e1dc28c3"
+        "data/synthetic/500000/500000_profiles.txt": "7cdf0f14169e978601fd1b93a16d12195c22a0da1181ed325c3fbc7794d1ae84",
+        "data/synthetic/500000/500000_relationships.txt": "71e26a2db2a886c577e82371508903fce5821a688da15d0fbd48a549e1dc28c3"
       },
       "vertices": 500000,
       "undirected_contacts": 9444997,
@@ -87,8 +87,8 @@
     },
     "5000000": {
       "inputs": {
-        "data/synthetic/5000000_profiles.txt": "86cc5de3e01cd59f820e8362222269d6a6d9b3c1325edb04093455946c926ee0",
-        "data/synthetic/5000000_relationships.txt": "acbd989045b9ddc9b5440fc5892e90861786d526a742b240cf907562a05d6437"
+        "data/synthetic/5000000/5000000_profiles.txt": "86cc5de3e01cd59f820e8362222269d6a6d9b3c1325edb04093455946c926ee0",
+        "data/synthetic/5000000/5000000_relationships.txt": "acbd989045b9ddc9b5440fc5892e90861786d526a742b240cf907562a05d6437"
       },
       "vertices": 5000000,
       "undirected_contacts": 94145780,

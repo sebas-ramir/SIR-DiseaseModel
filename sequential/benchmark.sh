@@ -34,10 +34,10 @@ verify_hash() {
 
 graph_input() {
     case $1 in
-        graph) input=(--weighted data/synthetic/graph.txt) ;;
+        graph) input=(--weighted data/synthetic/graph/graph.txt) ;;
         pokec) input=(--adj data/pokec/pokec.adj) ;;
-        *) input=(--profiles "data/synthetic/${1}_profiles.txt"
-                  --relationships "data/synthetic/${1}_relationships.txt") ;;
+        *) input=(--profiles "data/synthetic/${1}/${1}_profiles.txt"
+                  --relationships "data/synthetic/${1}/${1}_relationships.txt") ;;
     esac
 }
 
