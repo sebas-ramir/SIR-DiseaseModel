@@ -13,7 +13,7 @@ BIN=./sir                    # compiled binary name
 MUSER="$USER"
 MPASS="${MASS_PASS:-}"       # export MASS_PASS before running, dont want to hard-code it
 MACHINES=./machinefile.txt
-PORT=12345
+PORT=58580
 NPROC=4
 NTHR=2
 # -----------------------------------

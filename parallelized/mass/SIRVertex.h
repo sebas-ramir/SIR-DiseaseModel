@@ -19,6 +19,7 @@ struct InitArgs {
     double prev_0;      // Inital Prevelance value
     double gammaRate;   // The recovery rate
     uint64_t seed;      // Seed for RNG hash function
+    uint64_t idOffset;  
 };
 
 // Define the possible states a Place can have
@@ -47,10 +48,11 @@ public:
 
 
 private:
-    int state_      = S;    // make it an int so that when results are collected they are sizeof(int)
-    int sendState_  = S;    // storage used for outMessage each iteration (day) when scattered
-    uint64_t seed_  = 0;    // set in init
-    double gamma_   = 0.0;  // set in init
+    int state_          = S;    // make it an int so that when results are collected they are sizeof(int)
+    int sendState_      = S;    // storage used for outMessage each iteration (day) when scattered
+    uint64_t seed_      = 0;    // set in init
+    double gamma_       = 0.0;  // set in init
+    uint64_t idOffset_  = 0;
 };
 
 #endif // SIR_VERTEX_H

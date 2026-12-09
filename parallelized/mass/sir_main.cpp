@@ -82,10 +82,8 @@ static Counts collectCounts(GraphPlaces* gp, int64_t N) {
     else if (states[v] == I)  c.i_count++;
     else                      c.r_count++;
   }
-
   return c;
 }
-
 
 
 static void openCsv(std::ofstream& out, const std::string& path) {
@@ -103,9 +101,9 @@ static void openCsv(std::ofstream& out, const std::string& path) {
 static void logCounts(std::ofstream& out, int day, const Counts& c) {
     out << day << ',' << c.s_count << ',' << c.i_count << ',' << c.r_count << '\n';
     out.flush();
-    // Optional console log
-    std::cout << "day " << day << "  S=" << c.s_count << "  I=" << c.i_count
-              << "  R=" << c.r_count << std::endl;
+    
+    // std::cout << "day " << day << "  S=" << c.s_count << "  I=" << c.i_count
+    //           << "  R=" << c.r_count << std::endl;
 }
 
 // ###########################################################
@@ -179,11 +177,11 @@ int main(int argc, char* argv[]) {
   std::cout << "[LOG] Graph loaded: " << totalVertices << " vertices" << std::endl;
 
   // Initialize the SIR vertices
-  InitArgs iArgs{prev_0, gammaRate, seed};
+  InitArgs iArgs{prev_0, gammaRate, seed, 1};
   gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
 
   // Stop the load timer
-  load_timer.stop()
+  load_timer.stop();
 
   // DEBUG: cPrint out vertex IDs:
   // gp->callAll("SIRVertex::print", (void**)nullptr, 0);
@@ -191,7 +189,7 @@ int main(int argc, char* argv[]) {
   // Start the execution timer
   std::cout << "[LOG] Start the timer! Beginning Execution" << std::endl;
   Timer execution_timer;
-  execution_timer.start()
+  execution_timer.start();
 
   // Open an output file for recording the state of each day
   std::ofstream csv;

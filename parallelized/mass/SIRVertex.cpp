@@ -115,10 +115,11 @@ extern "C" void destroy(Place* object) { delete object; }
 void* SIRVertex::init(void* argument) {
     InitArgs* a = (InitArgs*)argument;
 
-    seed_   = a->seed;          // Needed for update
-    gamma_  = a->gammaRate;     // Needed for update
+    seed_       = a->seed;          // Needed for update
+    gamma_      = a->gammaRate;     // Needed for update
+    idOffset_   = a->idOffset;
 
-    state_ = (randomUnit(seed_, getGlobalIndex(), INIT_DAY) < a->prev_0) ? I : S;
+    state_ = (randomUnit(seed_, getGlobalIndex() + idOffset_, INIT_DAY) < a->prev_0) ? I : S;
     return nullptr;
 }
 
@@ -135,12 +136,16 @@ void* SIRVertex::init(void* argument) {
  * @return              nullptr (nothing to return)
  */
 void* SIRVertex::scatter(void* argument) {
-    // Put a shallow copy of State into sendState_
-    sendState_ = state_;
-    // Give the sendState value to outMessage
-    outMessage = &sendState_;
-    // Compute the size of the outMessage
-    outMessage_size = sizeof(int);
+    // If infected, setup the outMessage for exchangeNeighbors
+    if (state_ == I) {
+        sendState_ = I;
+        outMessage = &sendState_;
+        outMessage_size = sizeof(int);
+    } else {
+        // Otherwise, keep it blank, so it gets skipped.
+        outMessage = nullptr;
+        outMessage_size = 0;
+    }
 
     return nullptr;
 }
@@ -163,7 +168,7 @@ void* SIRVertex::update(void* argument) {
 
     // Update the State
     state_ = nextState((State)state_, numInfected, a->betaEff, gamma_, 
-                        seed_, getGlobalIndex(), a->day);
+                        seed_, getGlobalIndex() + idOffset_, a->day);
 
     return nullptr;
 }
