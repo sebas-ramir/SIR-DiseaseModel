@@ -34,6 +34,7 @@ obinstream & operator>>(obinstream & m, SIREdge_pregel & v){
 //====================================
 
 struct SIRValue_pregel{ 
+    int id; 
     char state; 
     int infStep; // step upon which infected 
     int recStep; // step upon which recovered 
@@ -147,3 +148,30 @@ class SIRAgg_pregel:public Aggregator<SIRVertex_pregel, long long, long long>
 		virtual double* finishFinal(){ return &total_infected; }
 };
 
+class SIRWorker_pregel:public Worker<SIRVertex_pregel, SIRAgg_pregel>
+{
+	char buf[100];
+	public:
+
+		virtual SIRVertex_pregel* toVertex(char* line)
+		{
+			char * pch;
+			pch=strtok(line, "\t");
+			SIRVertex_pregel* v=new SIRVertex_pregel;
+			v->id=atoi(pch);
+			pch=strtok(NULL, " ");
+			int num=atoi(pch);
+			for(int i=0; i<num; i++)
+			{
+				pch=strtok(NULL, " ");
+				v->value().edges.push_back(atoi(pch));
+			}
+			return v;
+		}
+
+		virtual void toline(SIRVertex_pregel* v, BufferedWriter & writer)
+		{
+			sprintf(buf, "%d\t%f\n", v->id, v->value().pr);
+			writer.write(buf);
+		}
+};
