@@ -118,3 +118,5 @@ Testing/
 /parallelized/hadoop/prepare_graph
 # Unfinished trials of the Hadoop benchmark
 /parallelized/hadoop/results/.progress-*/
+# MPI program built beside its scripts
+/parallelized/mpi/sir_mpi
