@@ -127,7 +127,7 @@ git clone https://github.com/sebas-ramir/SIR-DiseaseModel.git
 cd SIR-DiseaseModel
 ```
 
-Run the remaining commands from the repository root on Linux or macOS with Bash, a C++17 compiler, `curl`, `gzip`, `diff`, and either `sha256sum` or `shasum`. Allow about 5 GB of free space for the datasets. Set `CXX` to select a compiler other than `g++`.
+Run the remaining commands from the repository root on Linux or macOS with Bash, a C++17 compiler, `curl`, `gzip`, `diff`, and either `sha256sum` or `shasum`. Allow 7 GiB of free space for a fresh setup. The extracted data occupies about 5.9 GiB, and each archive takes temporary space during extraction. Set `CXX` to select a compiler other than `g++`.
 
 ### 2. Run the quickstart script
 
@@ -135,12 +135,12 @@ Run the remaining commands from the repository root on Linux or macOS with Bash,
 ./quickstart.sh
 ```
 
-The script checks the nine release files against the input hashes in the verification manifest. It downloads and extracts any missing or mismatched release file and verifies the weighted graph supplied with the repository. It then builds `build/sequential_run` and compares the weighted graph’s CSV output with `sequential/results/graph.csv`. A successful comparison prints `PASS`. [Verification manifest](sequential/results/manifest.json)
+The script checks the 13 release files against the input hashes in the verification manifest. It downloads and extracts any missing or mismatched release file and verifies the weighted graph supplied with the repository. It then builds `build/sequential_run` and compares the trajectory from `data/synthetic/graph/graph.adj` with `sequential/results/graph.csv`. A successful comparison prints `PASS`. [Verification manifest](sequential/results/manifest.json)
 
 ```text
 data/pokec/       soc-pokec-profiles.txt  soc-pokec-relationships.txt  pokec.adj
-data/synthetic/graph/   graph.txt
-data/synthetic/<nodes>/ <nodes>_profiles.txt  <nodes>_relationships.txt  (5000, 500000, 5000000)
+data/synthetic/graph/   graph.txt  graph.adj
+data/synthetic/<nodes>/ <nodes>_profiles.txt  <nodes>_relationships.txt  <nodes>.adj  (5000, 500000, 5000000)
 build/            sequential_run
 ```
 
@@ -172,7 +172,7 @@ data/synthetic/5000000/5000000.adj
 data/pokec/pokec.adj
 ```
 
-Quickstart supplies the raw synthetic inputs and the prepared Pokec file. Once all five adjacency lists are in place, run the suite from the repository root.
+Quickstart installs all five adjacency lists. After it prints `PASS`, run the suite from the repository root.
 
 ```sh
 bash ./sequential/sequential_run.cpp
