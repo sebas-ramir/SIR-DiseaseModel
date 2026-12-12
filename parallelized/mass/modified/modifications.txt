@@ -1,0 +1,5 @@
+EdgeListParser.cpp was slightly modifed to implement deduplication logic for loading a graph. 
+Pokec is a directed graph and SIR works on undirected graphs.
+Some Pokec edges have reverse counterparts but not all, so I had to implemnt seom sort of 
+transposing logic to add a reverse edge to simulate bi-directionality, but also implement 
+deduplication sp that if the reverse edge was already included, it did not get added again.

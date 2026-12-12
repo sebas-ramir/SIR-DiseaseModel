@@ -50,6 +50,15 @@ static double randomUnit(uint64_t seed, uint64_t vId, int64_t day) {
 
 
 /**
+ * Calculates the probability threshold of a vertex becoming infectious.
+ * Rather than test if any one neighbor infects the vertex, it would be 
+ * easier to figure out the probability all neighbors fail, and then subtract
+ * that probability from 1, resulting in the probability at least one succeeds.
+ *
+ * @param betaEff        Effective transmission rate for the day
+ * @param numInfected    The number of infected neighbors
+ *
+ * @return              double, probability threshold of the vertex becoming infected
  */
 static double infectionProb(double betaEff, int numInfected) {
     const double q = 1.0 - betaEff;     // Chance for a single neighbor to fail infecting the vertex

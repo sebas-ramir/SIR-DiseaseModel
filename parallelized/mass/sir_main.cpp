@@ -69,6 +69,13 @@ static double betaEff(double beta, double K, int64_t numInfected, int64_t N) {
 
 
 /**
+ * Counts the number of S, I, and R vertices in the graph. Returns an instance
+ * of the Counts struct that holds all three counts per day.
+ *
+ * @param gp              Pointer to the GraphPlaces object
+ * @param N               Total number of vetices in the graph
+ *
+ * @return                Counts, holds all three counts for the day.
  */
 static Counts collectCounts(GraphPlaces* gp, int64_t N) {
   Counts c;
@@ -86,6 +93,12 @@ static Counts collectCounts(GraphPlaces* gp, int64_t N) {
 }
 
 
+/**
+ * Opens an output file stream to a CSV file for logging day states.
+ *
+ * @param out           The outptu file steram
+ * @param path          Path to the csv file
+ */
 static void openCsv(std::ofstream& out, const std::string& path) {
     out.open(path);
     if (!out) {
@@ -97,6 +110,11 @@ static void openCsv(std::ofstream& out, const std::string& path) {
 
 
 /**
+ * Logs the daily state counts in the file the ofstream outputs to.
+ * 
+ * @param out         The out put file stream
+ * @param day         The current day number
+ * @param c           The state counts, stored in a Counts struct
  */
 static void logCounts(std::ofstream& out, int day, const Counts& c) {
     out << day << ',' << c.s_count << ',' << c.i_count << ',' << c.r_count << '\n';
@@ -177,7 +195,7 @@ int main(int argc, char* argv[]) {
   std::cout << "[LOG] Graph loaded: " << totalVertices << " vertices" << std::endl;
 
   // Initialize the SIR vertices
-  InitArgs iArgs{prev_0, gammaRate, seed, 1};
+  InitArgs iArgs{prev_0, gammaRate, seed, 1};   // Pass a 1 for offset, Pokec is 1-based indexing
   gp->callAll("SIRVertex::init", &iArgs, sizeof(iArgs));
 
   // Stop the load timer
@@ -195,7 +213,6 @@ int main(int argc, char* argv[]) {
   std::ofstream csv;
   openCsv(csv, outFile);
   if (!csv) { MASS::finish(); return 1; }
-
   Counts c = collectCounts(gp, totalVertices);
   logCounts(csv, -1, c);
 
