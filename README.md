@@ -258,9 +258,10 @@ CSSmpdboot -n 4 -v           # lab machines: start the MPI ring
 ./test.sh                    # graph and 5000 with 1, 2 and 4 ranks, compared with sequential/results
 ./run.sh 8 500000 > ../../build/mpi-500000.csv
 NPS=8 TRIALS=1 ./benchmark.sh   # five datasets, 8 ranks, one verified trial each
+./scaling.sh                 # 5K, 500K and Pokec on 1 to 6 hosts, 1 and 2 ranks per host
 ```
 
-By default MPI runs three trials at each of 1, 2, 4, and 8 ranks. The example selects one trial at eight ranks for comparison with the other suites. The named datasets read the same five prepared adjacency lists as the sequential and Hadoop benchmarks. `benchmark.sh` saves `trials.csv` (total, load, simulation, compute and communication time for each trial), `benchmark_medians.csv` (the median trial for each dataset and rank count) and `benchmark.log` in `parallelized/mpi/results/`.
+By default MPI runs three trials at each of 1, 2, 4, and 8 ranks. The example selects one trial at eight ranks for comparison with the other suites. The named datasets read the same five prepared adjacency lists as the sequential and Hadoop benchmarks. `benchmark.sh` saves `trials.csv` (total, load, simulation, compute and communication time for each trial), `benchmark_medians.csv` (the median trial for each dataset, host count and rank count) and `benchmark.log` in `parallelized/mpi/results/`. `scaling.sh` repeats the benchmark on 1 to 6 hosts with 1 and 2 ranks per host and writes `scaling_table.csv` with speedups over 1 host running 1 rank. On Pokec, the simulation went from 4.703 s on 1 rank to 0.797 s on 6 hosts with 2 ranks each (5.90×), while loading stayed at 14 to 17 s. [MPI scaling results](parallelized/mpi/results/scaling_table.csv)
 
 ## Datasets and Graph Generator
 
@@ -318,6 +319,7 @@ The baselines were produced from the exact dataset files that `quickstart.sh` do
 - [x] Sequential graph-based SIR implementation
 - [x] Three-run verification against an independent reference for four synthetic graphs and Pokec
 - [x] MPI implementation, verified on the lab machines: graph and 5K with 1, 2 and 4 ranks, all five baselines with 8 ranks on 4 machines
+- [x] MPI scaling on 1 to 6 hosts with 1 and 2 ranks per host for 5K, 500K and Pokec, every trial verified
 - [x] Hadoop Streaming workers and iterative driver, with local baseline verification
 - [x] Verify Hadoop Streaming on four nodes with eight daily reducers for graph, 5K, 500K, and Pokec
 - [ ] Complete the 5M Hadoop benchmark

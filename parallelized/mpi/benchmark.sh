@@ -3,7 +3,7 @@
 # Every trial is compared with the sequential results first, and the script stops if one is different.
 # Results are added to parallelized/mpi/results/:
 #   trials.csv             one row per trial: total, load, simulation, compute and communication time (ms)
-#   benchmark_medians.csv  per dataset and rank count, the trial with the median total time
+#   benchmark_medians.csv  per dataset, machine count and rank count, the trial with the median total time
 #   benchmark.log          everything printed
 # Usage: ./benchmark.sh [DATASET ...]          (default: graph 5000 500000 5000000 pokec)
 #        NPS="1 2 4 8" TRIALS=3 ./benchmark.sh  (these are the defaults)
@@ -52,9 +52,9 @@ for dataset in "${DATASETS[@]}"; do
 done
 rm -f "$OUT" "$ERR"
 
-# median trial (by total time) for each dataset and rank count
-tail -n +2 "$CSV" | sort -t, -k1,1 -k2,2n -k5,5g | awk -F, '
-  { key = $1 "," $2; n[key]++; row[key, n[key]] = $0; if (n[key] == 1) order[++keys] = key }
+# median trial (by total time) for each dataset, machine count and rank count
+tail -n +2 "$CSV" | sort -t, -k1,1 -k3,3n -k2,2n -k5,5g | awk -F, '
+  { key = $1 "," $3 "," $2; n[key]++; row[key, n[key]] = $0; if (n[key] == 1) order[++keys] = key }
   END {
     print "dataset,ranks,nodes,trial,median_total_ms,load_ms,simulation_ms,compute_ms,communication_ms"
     for (k = 1; k <= keys; k++) print row[order[k], int((n[order[k]] + 1) / 2)]
