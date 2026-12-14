@@ -145,7 +145,9 @@ for dataset in $DATASETS; do
             write_machinefile "$machines" "$per"
 
             echo "[$(date +%H:%M:%S)] $dataset: $machines machine(s) x $per = $workers workers"
-            if mpiexec -machinefile "$MACHINEFILE" -n "$workers" ./run > "$log" 2>&1; then
+            # "< /dev/null" gives mpiexec an empty input. Without it, a run in the background
+            # (nohup ... &) prints "stdin problem" warnings into the middle of the output.
+            if mpiexec -machinefile "$MACHINEFILE" -n "$workers" ./run < /dev/null > "$log" 2>&1; then
                 result=$(check_baseline "$log" "$dataset")
             else
                 result=FAILED
