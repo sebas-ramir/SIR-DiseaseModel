@@ -4,41 +4,37 @@
 #include <float.h>
 using namespace std;
 
-//input line format: vertexID=neighbor1,weight1;neighbor2,weight2;...
-
-//output line format: v \t shortest_path_length  previous_vertex_on_shorest_path
-//previous_vertex_on_shorest_path=-1 for source vertex
+//input line format: vertexID neighbor1 neighbor2 neighbor3 ... neighborN
 
 GraphParameters P;                // set in pregel_sir() before worker.run()
 SeededDraw* DRAW = nullptr;                 
 InfectionTable TABLE;             // one table per worker is okay because it's deterministic 
 
 // Edge class- only use for weighted graphs 
-struct SIREdge_pregel
-{
-	double len;
-	int nb;
-};
+// struct SIREdge_pregel
+// {
+// 	double len;
+// 	int nb;
+// };
 
-ibinstream & operator<<(ibinstream & m, const SIREdge_pregel & v){
-	m<<v.len;
-	m<<v.nb;
-	return m;
-}
+// ibinstream & operator<<(ibinstream & m, const SIREdge_pregel & v){
+// 	m<<v.len;
+// 	m<<v.nb;
+// 	return m;
+// }
 
-obinstream & operator>>(obinstream & m, SIREdge_pregel & v){
-	m>>v.len;
-	m>>v.nb;
-	return m;
-}
+// obinstream & operator>>(obinstream & m, SIREdge_pregel & v){
+// 	m>>v.len;
+// 	m>>v.nb;
+// 	return m;
+// }
 
 //====================================
 
 struct SIRValue_pregel{ 
     int id; 
     char state; 
-    int infStep; // step upon which infected 
-    int recStep; // step upon which recovered 
+    int recStep; // step upon which recovered- used to aggregate num recovered each superstep 
     vector<VertexID> edges; 
 };
 
@@ -106,7 +102,7 @@ public:
             } else vote_to_halt();
             return;
         }
-        int64_t day = step_num() - 2;
+        int64_t day = step_num() - 2; // simulation starts at -1, Pregel+ starts count from 1. 
         SIRTotals* g = (SIRTotals*)getAgg(); // totals from the previous day
         TABLE.setBeta(effectiveBeta(P.beta, P.K, g->I, get_vnum())); 
         double u = DRAW->randomUnit(id, day);
@@ -137,6 +133,7 @@ public:
 
 //====================================
 
+// serialize long long for aggregator- see below 
 ibinstream& operator<<(ibinstream& m, long long i) {
     m.raw_bytes(&i, sizeof(long long));
     return m;
