@@ -34,6 +34,7 @@ InfectionTable TABLE;             // one table per worker is okay because it's d
 struct SIRValue_pregel{ 
     int id; 
     char state; 
+    int infStep; 
     int recStep; // step upon which recovered- used to aggregate num recovered each superstep 
     vector<VertexID> edges; 
 };
