@@ -35,7 +35,10 @@ MACHINEFILE=$RESULTS/machinefile.txt
 # Prints the path of the local adjacency file for a dataset name.
 graph_file() {
     if [ "$1" = "pokec" ]; then
-        echo "$REPO/data/pokec/pokec.adj"
+        # Made with graphconvert.cpp -d from soc-pokec-relationships.txt after adding the
+        # reverse of every edge, sorting, and removing duplicates; then the degree column
+        # was removed with: sed 's/\t[0-9]* /\t/' pokec_adj.txt > pokec_adj_nodeg.txt
+        echo "$REPO/data/pokec/pokec_adj_nodeg.txt"
     else
         echo "$REPO/data/synthetic/$1.adj"
     fi
