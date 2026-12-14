@@ -1,0 +1,5 @@
+run
+output/
+pregel_app_pagerank.
+put
+input/
